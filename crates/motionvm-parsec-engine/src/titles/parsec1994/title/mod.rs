@@ -45,7 +45,6 @@ pub(crate) mod intro;
 pub(crate) mod menu;
 pub(crate) mod roll;
 
-use std::collections::VecDeque;
 use std::path::Path;
 
 use motionvm_parsec_formats::{Dat, Fgroup, Font, Picture, Rib, Slot, find_ci, open_dat, to_cp437};
@@ -127,7 +126,7 @@ pub(crate) enum Event {
 }
 
 impl Event {
-    fn word(self) -> u16 {
+    pub(crate) fn word(self) -> u16 {
         match self {
             Event::Button(b) => b,
             Event::Key(_) => 0xFFFF,
@@ -378,8 +377,8 @@ pub(crate) struct Lib {
     /// `0x184FC`) and the poll clears all at once (`and [3D4h], 0303h`,
     /// `0x17B39`).
     pub buttons: u16,
-    /// The keys not yet taken by a poll, the BIOS's ring.
-    pub keys: VecDeque<u16>,
+    /// The private IRQ ring: XP00 BF `0x08F1F`, DS1 `0x0927F`, CZ `0x09D9F`.
+    pub keys: super::key_ring::KeyRing,
     /// The poll's word as the last poll left it: only the poll writes it
     /// (Captain Zins's three stores, all in `0970h:001Bh`/`00F0h`).
     pub last_poll: u16,
@@ -429,7 +428,7 @@ impl Lib {
             shown: false,
             frozen: false,
             buttons: 0,
-            keys: VecDeque::new(),
+            keys: super::key_ring::KeyRing::default(),
             last_poll: 0,
             skip: 0,
             skip_mask: 0,
@@ -557,7 +556,7 @@ impl Lib {
 
     /// A key, as the input module maps it.
     pub(crate) fn key(&mut self, code: u16) {
-        self.keys.push_back(code);
+        self.keys.interrupt([code]);
     }
 
     /// Whether nothing waits for a poll.
@@ -689,7 +688,7 @@ impl Lib {
             self.buttons = 0;
             Some(Event::Button(b))
         } else {
-            self.keys.pop_front().map(Event::Key)
+            self.keys.poll(0).map(Event::Key)
         };
         self.last_poll = e.map_or(0, Event::word);
         e

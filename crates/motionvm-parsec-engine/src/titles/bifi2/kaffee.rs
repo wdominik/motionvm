@@ -6,11 +6,11 @@
 //! `107Ah:01AAh` (`0x1094A`, the record's `+3Fh`), against [`Api`] alone.
 //!
 //! The entry it is entered by, 0 to 8, is the scene that plays
-//! (`080Ch:164Ch(entry)`, `0x107D7`, Dunkle Schatten's `0CFDh:172Fh`), with
+//! (`080Ch:164Ch(entry)`, `0x10877`, Dunkle Schatten's `0CFDh:172Fh`), with
 //! the input held and the mode machine in mode 7 behind the location's own
 //! gate. When the scene is over the gate lets go with entry `7Fh`, and the
 //! location the story goes on to is the entry's in the row at `DS:182Ch`
-//! (`0x10920`): from entry 0 the Pforte, location 4. The four faces of the
+//! (`0x108C5`): from entry 0 the Pforte, location 4. The four faces of the
 //! table, objects `F2h`, `EAh`, `EEh` and `E6h`, take the frame each speaker's
 //! change names (the hook's code 9).
 //!

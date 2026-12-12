@@ -88,15 +88,13 @@ pub fn missing_data(dir: &Path) -> Vec<(&'static str, &'static str)> {
 /// [`crate::Runtime`] a host drives.
 ///
 /// The boxed program runtime answers what the game does, and what the
-/// machine around it does — the keyboard's buffer, the mouse's latch, the
+/// machine around it does — the host key adapter, the mouse's latch, the
 /// screen a frame is lent from, the save directory's name — is kept here,
 /// once.
 pub struct Game {
     inner: Box<dyn Program>,
     /// The buttons, latched for the tick that reads them.
     buttons: crate::mouse::Latch,
-    /// Keystrokes waiting for the tick that reads them.
-    keys: crate::keys::Buffer,
     /// The screen the last frame composed, which it lends out.
     screen: Framebuffer,
     /// Whether [`crate::Runtime::start`] skips the title program, and how
@@ -161,7 +159,6 @@ impl Game {
         Ok(Game {
             inner,
             buttons: crate::mouse::Latch::default(),
-            keys: crate::keys::Buffer::default(),
             screen: Framebuffer::default(),
             past_title: None,
             saves: None,
@@ -231,17 +228,12 @@ impl crate::Runtime for Game {
         }
     }
 
-    /// One frame. The oldest keystroke waiting and a press latched since
-    /// the last frame reach the title first, in that order, the way the
-    /// frame loop polls the input before it runs; which of the two the
-    /// original's dispatcher takes first when both wait is not read. Once
-    /// the player has quit, a step does nothing.
+    /// One host step. Keyboard interrupts have already fed the active
+    /// program's ring; only its own polls consume keys (Bi-Fi 2 XP01
+    /// `0x18340`). Once the player has quit, a step does nothing.
     fn step(&mut self) -> Result<()> {
         if self.over {
             return Ok(());
-        }
-        if let Some(code) = self.keys.take() {
-            self.inner.key(code);
         }
         let (left, right) = self.buttons.take();
         if left {
@@ -269,13 +261,15 @@ impl crate::Runtime for Game {
         self.buttons.button(which, down);
     }
 
-    /// A key press, into the type-ahead buffer a later step reads it from
-    /// (see `keys`). What the game reads out of a keystroke is its own —
+    /// A key press, into the active program's private ring at the IRQ
+    /// boundary (Bi-Fi 2 XP01 `0x188EF`–`0x1892A`). What the game reads out of a keystroke is its own —
     /// unless the program's keyboard hook takes the key first: then it
     /// never reaches the buffer, and its two button keys are buttons.
     fn key_down(&mut self, press: &KeyPress) {
-        if !self.hooked(press, true) {
-            self.keys.press(press);
+        if !self.hooked(press, true)
+            && let Some(code) = crate::keys::code(press)
+        {
+            self.inner.key(code);
         }
     }
 

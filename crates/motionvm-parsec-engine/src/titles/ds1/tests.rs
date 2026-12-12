@@ -3049,10 +3049,13 @@ fn the_kitchen_puts_three_answers_up_as_a_menu_and_plays_the_one_chosen() {
 
     // The keys go round.
     crate::titles::Runtime::key(&mut g, 9);
+    crate::titles::Runtime::tick(&mut g);
     assert_eq!(g.game.inner.menu.highlight, 1, "past none, the first");
     crate::titles::Runtime::key(&mut g, 0x10F);
+    crate::titles::Runtime::tick(&mut g);
     assert_eq!(g.game.inner.menu.highlight, 3, "before the first, the last");
     crate::titles::Runtime::key(&mut g, 9);
+    crate::titles::Runtime::tick(&mut g);
     assert_eq!(g.game.inner.menu.highlight, 1);
 
     // A click on the third takes it.
@@ -3118,6 +3121,7 @@ fn over_the_menu_the_pointer_is_the_regions_shape() {
     assert_eq!((c.mode, c.current), (3, 0));
     assert_eq!(c.sprite().map(|s| s.0), Some(5));
     crate::titles::Runtime::key(&mut g, 9);
+    crate::titles::Runtime::tick(&mut g);
     assert_eq!(g.game.inner.menu.highlight, 1);
     // Choice 1 is line 0: y = 132 + (0 + 1) * 13 / 2, x = 5 + 310 - 3.
     assert_eq!(g.game.inner.mouse, (312, 138));
@@ -3584,6 +3588,17 @@ fn out_and_back(g: &mut DunkleSchatten) {
     }
 }
 
+/// `0x0E041` refreshes the hover before `0x0E0CC` applies Tab. Start
+/// outside the menu so the first Tab selects its first choice, then give
+/// Enter a separate poll (`0x17BB0` takes only one key).
+fn answer_first_menu(g: &mut DunkleSchatten, confirm: &mut bool) {
+    if !*confirm {
+        crate::titles::Runtime::mouse_move(g, 0, 0);
+    }
+    crate::titles::Runtime::key(g, if *confirm { 13 } else { 9 });
+    *confirm = !*confirm;
+}
+
 /// The Wohnzimmer on the first evening: the father before the
 /// television, and the talk that sends Karsten to his mother.
 ///
@@ -3640,13 +3655,11 @@ fn the_father_sits_before_the_television_on_the_first_evening() {
     let mut plays = Vec::new();
     let mut script_events = Vec::new();
     let mut over_at = None;
+    let mut confirm_menu = false;
     for tick in 1..=30000 {
         crate::titles::Runtime::tick(&mut g);
         if g.game.inner.menu.up {
-            // Into the menu's own table (`cs:11ACh`) past the pointer
-            // library's hook, which keeps a player's Enter from it.
-            crate::titles::Runtime::key(&mut g, 9);
-            crate::titles::Runtime::key(&mut g, 13);
+            answer_first_menu(&mut g, &mut confirm_menu);
         }
         let events = std::mem::take(&mut g.game.inner.events);
         for e in events {
@@ -4343,6 +4356,7 @@ fn escape_in_game_opens_the_options_through_their_gate() {
         return;
     };
     crate::titles::Runtime::key(&mut g, 27);
+    crate::titles::Runtime::tick(&mut g);
     assert_eq!(g.game.inner.gate, parsec1994::Gate::Options);
     assert_eq!((g.game.inner.verb, g.game.inner.mode), (6, 7));
     until_the_options_take_input(&mut g);
@@ -4378,6 +4392,7 @@ fn the_sixth_verb_opens_the_options_in_game() {
         .expect("the strip has a sixth verb");
     crate::titles::Runtime::mouse_move(&mut g, at.0, at.1);
     crate::titles::Runtime::click(&mut g, true);
+    crate::titles::Runtime::tick(&mut g);
     assert_eq!(g.game.inner.mode, 5);
     until_the_options_take_input(&mut g);
     assert!(g.game.inner.options_up());
@@ -5034,6 +5049,9 @@ fn a_game_saved_on_the_map_is_loaded_with_the_figure_as_it_stood() {
         {
             break;
         }
+    }
+    while g.game.inner.effects.busy() {
+        crate::titles::Runtime::tick(&mut g);
     }
     let stood = {
         let w = g.game.inner.walker.as_ref().unwrap();

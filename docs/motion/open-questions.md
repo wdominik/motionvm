@@ -289,8 +289,8 @@ something the others do not. What is open:
   ([Interaction](motion16/engine/interaction.md))
 - **The `link` field** of a word header. ([Script modules](motion16/formats/script-modules.md))
 - **Block fields** — the route links, the extended-route values, the click
-  `kind`, the item record's `DR`/`DX`/`DY`/`EXIT`/`ORDER`, and the
-  animation-catalog record layout. ([Blocks](motion16/formats/blocks.md))
+  `kind` and the item record's `DR`/`DX`/`DY`/`EXIT`/`ORDER`.
+  ([Blocks](motion16/formats/blocks.md))
 - **The digital music renderer** — the `DMA*.DRV` drivers play the same
   tunes from the modules' `SM8` sample sections (measured: digital-only
   configuration still plays the music, sampled), picked by index and
@@ -363,33 +363,34 @@ something the others do not. What is open:
   volume at once and never reaches it
   ([Departures](departures.md#the-16-bit-machine)).
   ([The DATA container](motion16/formats/container.md))
-- **The animation catalogs' first field** — `0xFFFF` in several of Jeff
-  Jet's catalogs 125–182 where Die Enviro-Kids greifen ein's hold small
-  integers. ([Blocks](motion16/formats/blocks.md))
+- **Dialogue authoring remnants** — why Enviro's `607:dial50` declares one
+  branch although block 174 contains and uses two, and why Jeff Jet retains
+  blocks 163, 165, 167 and 174 without descriptors. The players establish
+  the headerless 14-byte answer / 8-byte line / 26-byte branch layout
+  (`ENVIRO.EXE 0d34:0f25–0f59`, `HPPLAY.EXE 0d03:0d89–0dbd`,
+  `STERN.EXE 0cd3:0d27–0d5b`). None of Jeff Jet's field-leading words is
+  `FFFF`; answer +2 is a chain terminator (`HPPLAY.EXE 0d03:114c–1174`).
+  Only the authoring history remains open; another release or authoring
+  project could settle it. ([Blocks](motion16/formats/blocks.md#dialogue-fields))
 - **`A.DAT`** — unreferenced by Die Enviro-Kids greifen ein's player,
   117 192 bytes of high entropy. ([Other files](games/enviro/other-files.md))
 
-- **Hilfe für Amajambere's location 7 has no item table** — block 307 is not
-  in the container, and its occupancy word agrees, while `INCLLOC` loads block
-  `300 + N` for every location it enters. The room is reachable in play:
-  location 11 sets `7 NEXTLOC !` on one of its branches. The original does not
-  recover — `GET` in `BMZ.EXE` (`12bb:0e91`) tests the resolved block for null
-  and answers a missing one with error `0xE`, *Fehler diverser Natur (FDN)*,
-  leaving `_LDITEM` unfilled, so the room would come up holding the previous
-  location's items. Whether the room was cut late, or its table lost in
-  mastering, is unread. ([Game structure](games/hfa/game-structure.md),
-  [departures](departures.md#the-16-bit-machine))
-- **Why Hilfe für Amajambere's occupancy words over-claim** — it flags whole
-  segment ranges rather than single slots, so 1534 of them name a volume that
-  gives them no bytes, against Jeff Jet's two and Die Enviro-Kids greifen ein's
-  none. It looks like an authoring habit — reserve the segment, fill what there
-  is — but nothing has been read that says so, and the loader is unaffected
-  because what has bytes is what is there.
-  ([The DATA container](motion16/formats/container.md),
-  [Resource inventory](games/hfa/inventory.md))
-- **What Hilfe für Amajambere's 70 animation catalogs hold** — blocks 125–212,
-  unclassified, where the sibling games' have been mapped.
-  ([Blocks](motion16/formats/blocks.md))
+- **Why Hilfe für Amajambere retains location 7 without its item table** —
+  block 307 is absent, while the scene, macro, click module and artwork
+  survive. No shipped item EXIT names 7, and the map's retained branch has
+  no normal-play input. The day/seed-state checks can pass; they are not the
+  missing link. Whether this is a cut room or a packaging omission requires
+  another release or authoring source. Forced startup has been checked:
+  opening the absent loose `307.blk` repeats the disk-error dialog before
+  the interpreter error branch can be reached; it does not establish a
+  room drawn from stale items.
+  ([Game structure](games/hfa/game-structure.md#location-7))
+- **What creates Hilfe für Amajambere's occupancy over-claim** — the 1534
+  flagged-empty slots comprise 1455 GFX, 31 BLK, three FNT and 45 TXT slots.
+  GFX and FNT flag their entire header-sized segments; BLK flags subranges,
+  and TXT flags 9 and 11–149. Full-segment reservation describes GFX/FNT
+  exactly, but the counts do not identify an authoring-tool operation.
+  ([Resource inventory](games/hfa/inventory.md))
 
 ## See also
 

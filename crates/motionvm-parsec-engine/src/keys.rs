@@ -28,22 +28,12 @@
 //! bare modifier — is not delivered: the game reads none, and inventing one
 //! would put a way through a game that the game does not know about.
 //!
-//! **The buffer.** The BIOS keeps fifteen keystrokes in its ring at
-//! `0040h:001Eh` and drops a sixteenth; a program takes them out one call
-//! at a time. A press here goes into such a ring and the runtime hands the
-//! game one keystroke a step, before the step runs, so a press between two
-//! steps is read by the next one. How many keystrokes the original's
-//! frame pass takes in one pass when more are waiting is not read; one a
-//! step is this runtime's choice, and keys typed faster than the steps run
-//! land in later steps instead of being lost.
+//! Host presses reach the active program immediately. Its private ring
+//! waits for the library's event poll; a frame alone consumes nothing.
 
 use crate::num;
-use std::collections::VecDeque;
 
 use motionvm_playable::{Key, KeyPress};
-
-/// Keystrokes the BIOS type-ahead buffer holds; a sixteenth is dropped.
-pub(crate) const SLOTS: usize = 15;
 
 /// The integer the game is handed for `press`, or `None` for a press the
 /// game does not read.
@@ -102,30 +92,6 @@ pub(crate) fn scan(key: Key) -> Option<u8> {
     })
 }
 
-/// The type-ahead buffer: keystrokes waiting for the step that reads them.
-#[derive(Debug, Default)]
-pub(crate) struct Buffer {
-    /// Oldest first.
-    waiting: VecDeque<i32>,
-}
-
-impl Buffer {
-    /// Takes a press, translated; one the game does not read, or one
-    /// arriving on a full buffer, is dropped as the BIOS dropped it.
-    pub(crate) fn press(&mut self, press: &KeyPress) {
-        if let Some(c) = code(press)
-            && self.waiting.len() < SLOTS
-        {
-            self.waiting.push_back(c);
-        }
-    }
-
-    /// The oldest keystroke waiting, taken out.
-    pub(crate) fn take(&mut self) -> Option<i32> {
-        self.waiting.pop_front()
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -173,18 +139,5 @@ mod tests {
         // reads none.
         assert_eq!(code(&press(Key::Other, Some('ü'), false)), Some(0xFC));
         assert_eq!(code(&press(Key::Function(1), None, false)), None);
-    }
-
-    #[test]
-    fn the_buffer_holds_fifteen_and_hands_them_out_in_order() {
-        let mut b = Buffer::default();
-        for c in 'a'..='q' {
-            b.press(&press(Key::Other, Some(c), false));
-        }
-        let got: Vec<i32> = std::iter::from_fn(|| b.take()).collect();
-        let want: Vec<i32> = ('a'..='o')
-            .map(|c| i32::try_from(u32::from(c)).unwrap())
-            .collect();
-        assert_eq!(got, want, "the sixteenth and seventeenth are dropped");
     }
 }

@@ -202,6 +202,8 @@ mod tests {
         a.tasks.t[0].kind = 0;
         a.mouse_move(w.0, w.1);
         g.click(false);
+        parsec1994::Api::input_poll(&mut g.game.inner);
+        g.game.inner.dispatch();
         assert_eq!(
             g.game.inner.scroll_for_test(),
             2,

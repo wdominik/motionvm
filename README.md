@@ -29,9 +29,9 @@ PARSEC:
 | *Hilfe für Amajambere* | 1995 | Bundesministerium für wirtschaftliche Zusammenarbeit und Entwicklung | ART DEPARTMENT WA GmbH, Bochum | **MOTION 16-bit** — `BMZ.EXE` |
 | *Victor Loomes – Das Spiel* | 1993 | LBS (Landesbausparkasse) | Promotion Software GmbH, Reutlingen | **MOTION 16-bit** — `LL.EXE` |
 | *Falsches Spiel mit Eddie M.* | 1994 | Gruner + Jahr, for the magazine *Stern* | via productions ag, by the published record | **MOTION 16-bit** — `STERN.EXE` |
-| *Dunkle Schatten* | 1994 | Bundesministerium des Innern | The Art Department WA GmbH, Bochum | **PARSEC** — `XP00.EXE` and `XP01.EXE` |
-| *Captain Zins* | 1994 | Dresdner Bank | the files name people, not a studio | **PARSEC** — `XP00.EXE` and `XP01.EXE` |
-| *Bi-Fi 2 - Action in Hollywood* | 1994 | the files name only the brand of the title, Bi-Fi | the files name people, not a studio | **PARSEC** — `XP00.EXE` and `XP01.EXE` |
+| *Dunkle Schatten* | 1994 | Bundesministerium des Innern | The Art Department WA GmbH, Bochum, with freelance development | **PARSEC** — `XP00.EXE` and `XP01.EXE` |
+| *Captain Zins* | 1994 | Dresdner Bank | The Art Department and freelance development, by the logos of its title program | **PARSEC** — `XP00.EXE` and `XP01.EXE` |
+| *Bi-Fi 2 - Action in Hollywood* | 1994 | the files name only the brand of the title, Bi-Fi | The Art Department and freelance development, by the logos of its title program | **PARSEC** — `XP00.EXE` and `XP01.EXE` |
 
 All of them are commissioned work — advergames, edutainment and campaign
 titles — which is why each has a client as well as a studio; each entry

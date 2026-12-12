@@ -155,3 +155,51 @@ What is not yet known about the timing of the leaving is recorded in the
 - [Boot and the title program](boot.md) — how the main loop is reached
 - [Music](music.md) — what the entry and the leaving do with the song
 - [Rooms](../formats/rooms.md) — the slot a location shows
+
+## Keyboard interrupts and event polls
+
+The keyboard interrupt chains to the BIOS handler and drains the BIOS
+ring into the library's private ring. In Bi-Fi 2 XP01 this is
+`0x188EF`–`0x1892A`: 32 word slots at `CS:06D0h`, with byte indices
+`CS:0710h/0712h` wrapping by `3Eh`. One slot separates full from empty,
+so 31 words are usable. The store precedes the full check (`0x18900`,
+`0x1890A`); a full ring suppresses only the tail update (`0x1890F`).
+The local write cursor continues across the same BIOS drain. Separate
+single-word interrupts on a full ring drop their new word; a multiword
+batch crossing full can overwrite the head and shorten the visible queue.
+The BIOS head advances even when the private tail does not.
+
+The event poll (`0x18340`) calls the mouse first. It takes at most one
+private-ring key, only with mouse event zero or `(event & 00FCh) == 8`
+(`0x18353`–`0x18360`). A zero translation consumes a word without a key
+event; another key waits for another poll. A nonzero key replaces the
+mouse event with `FFFFh`, or `000Ch` when the installed action table maps
+it (`0x18367`–`0x18390`). Flush zeros both private indices
+(`0x18943`–`0x18959`), without clearing the mouse's event flags.
+
+An ordinary location loop calls poll, dispatcher, then frame pass (Kaffee
+`0x108AA/0x108AF/0x108B4`). The frame pass `0x09D49`–`0x09D71` itself
+polls nothing. Entry completion flushes and polls twice
+(`0x09C72/0x09C77/0x09C7C`); these polls replace the event record without
+dispatching it. The Kaffee's final wait calls only frame passes
+(`0x10923`), so its keys remain queued until a later flush or poll.
+Options likewise poll in their menu and confirmation loops and once at
+close; their dissolve ends with a flush (Dunkle Schatten
+`0x12106`, `0x12110`, `0x11CD6`, `0x1263C`).
+
+The same ring, single-key getter and mouse gate occur in all three XP01
+and XP00 libraries. Their event-poll entry points are:
+
+| Game | XP01 | XP00 |
+|---|---|---|
+| Bi-Fi 2 | `0x18340` | `0x08970` |
+| Dunkle Schatten | `0x17B90` | `0x08F50` |
+| Captain Zins | `0x16570` | `0x097F0` |
+
+XP00's fades, waits and menus consume keys at their own calls. XP01's
+ending keeps the same private ring as the adventure; each sequence's
+flushes decide what survives. Bi-Fi 2 flushes before the credits
+(`0x0DD42`) and polls in the roll's waits (`0x0DD5F`, `0x0DDB6`). Keys
+from the preceding close, shrink and fade therefore cannot skip the roll
+through that flush. A post-flush ordinary letter produces a nonzero
+event and ends it.

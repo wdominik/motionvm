@@ -6,6 +6,62 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-12
+
+**The PARSEC games take keys the way their programs do, Bi-Fi 2 keeps its
+first two items in a save, and Hilfe für Amajambere is held against the
+original for the first time.** Every change here is read off the original
+programs; new recordings of Hilfe für Amajambere and Bi-Fi 2 check the
+readings and the runtime. A Bi-Fi 2 save written by 0.16.0 holds the
+strip's range where its first two items belong, and loads with those two
+items wrong; saves of the other games load as before.
+
+### Fixed
+
+- Bi-Fi 2 saves keep the first two carried items. Its inventory list
+  starts right after the count and the scroll (`0x0764B`); those items were
+  written as the other builds' range bytes.
+- The PARSEC games take keys the way their programs do: the keyboard
+  interrupt fills a private ring of 31 words, and a key reaches the game
+  only at one of the program's event polls, one at a time, behind a
+  mouse event, where before every step took one. The frame pass polls
+  nothing, a location's entry flushes the ring and polls twice, and the
+  title programs and the ending keep their own polls and flushes.
+- Bi-Fi 2's Kaffee holds the strip, the items, the status line and the
+  band as last painted during the two seconds before the end, as its
+  redraw hold switches their painter off, where they were painted again
+  every frame.
+
+### Documentation
+
+- Hilfe für Amajambere is held against the original for the first time:
+  its menu, the six pages of its story and five pictures of the airport
+  agree pixel for pixel, and the music from the intro to the menu register
+  for register; with the original's input and random results replayed,
+  all fifteen pictures of the airport agree too.
+- The blocks the 16-bit games' pages called animation catalogs are the
+  conversations' dialogue fields, read off each player's dialogue code,
+  with their record layout; Jeff Jet's `FFFF`s end answer chains.
+- Hilfe für Amajambere's location 7 is not reachable in play: no exit of
+  the map names it. Forced, the original asks for the missing block's file
+  in a disk-error dialog it repeats for ever, rather than coming up with
+  the previous room's items.
+- Hilfe für Amajambere's integrity check is read: the report's column is
+  two CRC-16s, polynomials `1021h` and `4321h`, and `ORIGINAL.BIN` holds
+  the same records behind an XOR stream from the recurrence the PARSEC
+  games' generator uses.
+- Bi-Fi 2's first rooms and its end, reached from a game played through
+  and loaded in the original, are held against new recordings: the
+  options dissolve's count follows the input before it, and with the
+  recording's count the Kaffee and its exit agree; the band before the end
+  agrees in every pixel, and a letter after the flush ends the credits.
+  The end's music is recorded, and agrees in runs but not as a whole.
+- Captain Zins and Bi-Fi 2 name their makers by the logos their title
+  programs show, The Art Department and freelance development, where
+  the pages said the files named people only; Dunkle Schatten's pages
+  name the *freelance development* logo its title program shows beside
+  the studio its credits name.
+
 ## [0.16.0] - 2026-11-27
 
 **Bi-Fi 2 - Action in Hollywood joins Dunkle Schatten and Captain Zins on
@@ -2011,7 +2067,8 @@ behaves as the engine did. See `docs/verification.md`.
   passed. CI runs formatting, lints, tests and documentation on Linux, macOS
   and Windows.
 
-[Unreleased]: https://github.com/wdominik/motionvm/compare/v0.16.0...HEAD
+[Unreleased]: https://github.com/wdominik/motionvm/compare/v0.17.0...HEAD
+[0.17.0]: https://github.com/wdominik/motionvm/releases/tag/v0.17.0
 [0.16.0]: https://github.com/wdominik/motionvm/releases/tag/v0.16.0
 [0.15.0]: https://github.com/wdominik/motionvm/releases/tag/v0.15.0
 [0.14.0]: https://github.com/wdominik/motionvm/releases/tag/v0.14.0

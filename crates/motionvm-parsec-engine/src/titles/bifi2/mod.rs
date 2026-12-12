@@ -510,6 +510,33 @@ mod tests {
         Some(g)
     }
 
+    /// The original saves bytes from DS:1662h (`0x0F341`) and restores
+    /// 3Ah of them (`0x0F419`). Its list starts at 1664h (`0x0764B`),
+    /// immediately after count and scroll, without the other builds'
+    /// two range bytes. Both the file and a restore must keep item 0 and 1.
+    #[test]
+    fn saving_and_loading_keeps_the_first_two_carried_items() {
+        let mut seen = Vec::new();
+        let Some(mut g) = on_the_ground_floor("bifi2-save-inventory", &mut seen) else {
+            return;
+        };
+        let items = vec![1, 2, 3, 4, 8, 13, 15, 24, 27, 28, 31, 39, 40, 41, 44];
+        g.inner.initialize_inventory(&items, 8).expect("inventory");
+        let bytes = g
+            .inner
+            .save_044e(&super::build::SAVE, 0x0001_0203)
+            .expect("save");
+        assert_eq!(&bytes[0xC1C..0xC1C + items.len()], items.as_slice());
+        g.inner
+            .initialize_inventory(&[2], 0)
+            .expect("changed inventory");
+        g.inner.load_0518(&super::build::SAVE);
+        run_until(&mut g, 18, "inventory restored", &mut seen);
+        assert_eq!(g.inner.items, items);
+        assert_eq!(g.inner.scroll_for_test(), 8);
+        assert_eq!((g.inner.inv_lo, g.inner.inv_hi), (0, items.len()));
+    }
+
     /// Loading in game sends the main loop to row 91 (`0x0F376`), whose
     /// handler `0EE6h:0523h` copies the held game back (`0x0F383`–
     /// `0x0F42E`): a story byte changed after the save is the saved one
@@ -567,6 +594,9 @@ mod tests {
 
     /// The pointer on the panel's button for verb `v`, and a click.
     fn click_verb(g: &mut Program, v: u8) {
+        while g.inner.effects.busy() {
+            g.tick();
+        }
         let w = g
             .inner
             .panel_widgets
@@ -1843,6 +1873,32 @@ mod tests {
         assert!(on.iter().any(|r| matches!(r, Request::Effect { .. })));
         assert!(!off.iter().any(sounds), "{off:?}");
         assert!(off.contains(&Request::Stop));
+    }
+
+    /// BF `0x1090E` holds the normal panel painter (`0x075CB`–`0x075D4`)
+    /// throughout the final wait. Later panel inputs must not replace the
+    /// retained pixels; task captions and the pointer are separate painters.
+    #[test]
+    fn the_kaffee_s_end_hold_preserves_the_painted_band() {
+        let mut seen = Vec::new();
+        let Some(mut g) = entered("bifi2-end-band", 6, 1, &mut seen) else {
+            return;
+        };
+        tick_until(&mut g, &mut seen, 30_000, "the end's wait", |g, _| {
+            g.inner.location_word == 0xFFFF
+        });
+        let before = g.inner.render_scene();
+        g.inner.panel.pixels.fill(7);
+        g.inner.status_line = b"A different status line\0".to_vec();
+        g.inner.status_dim = 0;
+        for _ in 0..3 {
+            let after = g.inner.render_scene();
+            assert!(
+                after.pixels[128 * 320..] == before.pixels[128 * 320..],
+                "the whole lower band remains as painted"
+            );
+            g.inner.frame_pass();
+        }
     }
 
     #[test]

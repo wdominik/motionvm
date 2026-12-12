@@ -41,7 +41,7 @@ where items *may* begin and not where they must
 slot's word names the volume that holds it by bit — 1, 2 or 4 — where a game on
 two volumes reads the same with a count. Volume 1 holds everything the game
 runs and says — all 62 modules and all 51 text tables — with the per-location
-tables, the animation catalogs, the jingle and three sprites; volume 2 holds
+tables, the dialogue fields, the jingle and three sprites; volume 2 holds
 995 sprites, every palette, both fonts, the font reference table, the thirteen
 samples and the two songs; volume 3 holds 774 sprites, ids 401 to 1716, and
 nothing else. Every occupancy word agrees with the offsets.
@@ -87,7 +87,7 @@ conversations, one table per dialogue.
 | 24, 25 | 2 | The PSM 2 modules — the intro's and the ending's song, and the map's — see [PSM 2 music](../../motion16/formats/psm-music.md) |
 | 19 | 1 | A bare `PLX` section of 366 bytes: the jingle `SET_POINTS` plays |
 | 1, 9, 10, 12–15, 17, 18, 20–23 | 13 | `SM8` samples on their own, 2305 to 31 960 bytes — the sound effects |
-| 101–108, 125–159 | 43 | Animation catalogs, 16 to 3236 bytes |
+| 101–108, 125–159 | 43 | Dialogue fields, 16 to 3236 bytes |
 | 200+N | 15 | Per-location item tables, 1120 bytes = `A_LDITEM × S_LDITEM` (35 × 32) |
 | 400+N, 600+N, 800+N | 45 | Walk routes (452 bytes), extended routes (300), click areas (182) |
 
@@ -97,6 +97,15 @@ block's length less ten in every one — and a period in PIT cycles from 56 to
 once through the digital driver's direct path on the DSP's clock — the period
 in whole microseconds —
 ([PSM 2 music](../../motion16/formats/psm-music.md#the-sample--an-sm8-block)).
+
+All 43 dialogue fields are loaded by `614:->DIAL` with `GET` from
+module-607 descriptors. `STERN.EXE 0cd3:0d27–0d5b` locates their line and
+branch regions, and `0cd3:0dd2` indexes branches by 26 bytes. Every declared
+size reconciles: `14 × 576 + 8 × 1795 + 26 × 211 = 27 910` bytes in total.
+Blocks 101–107, 140, 158 and 159 have zero answers and start directly with
+lines. Block 140 is two eight-byte lines, with no prefix. None of the 43
+first words is `FFFF`; answer +2 uses it as a chain terminator
+(`0cd3:10ca–10f0`). See [dialogue fields](../../motion16/formats/blocks.md#dialogue-fields).
 
 ## Script modules
 

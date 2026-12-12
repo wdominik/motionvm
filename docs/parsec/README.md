@@ -5,7 +5,7 @@
 Reverse-engineering documentation for **PARSEC**, the DOS adventure engine
 Norbert Schmidt wrote, and for [*Dunkle Schatten*](games/ds1/README.md)
 (1994), a game built with it, whose programs these pages are written from: commissioned by the Bundesministerium des
-Innern, made by The Art Department WA GmbH, Bochum, on a concept by Platzer
+Innern, made by The Art Department WA GmbH, Bochum, with freelance development, on a concept by Platzer
 Kommunikation GmbH, München. Its programs are `XP00.EXE`, the title
 program, and `XP01.EXE`, the game — both 1994-10-24.
 

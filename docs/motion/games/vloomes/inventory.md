@@ -134,6 +134,14 @@ number; see [game structure](game-structure.md#the-two-transit-lines).
 The four sizes are the four constants module 600 declares, so the block
 families and the arrays they load into check against each other exactly.
 
+There is no occupied BLK slot in 100–199 and no counterpart of the later
+games' dialogue-field blocks. Dialogue records live in script modules:
+`608:SET_ANSWER` (DATA.-1- `0xe1afc`) indexes `_ANSWER` with `1- 6 *`,
+reads text/table/next at +0/+2/+4, and passes the first two to `SDTXT` and
+`SDBL` (`LL.EXE 0104:182b`, `0104:1d1c`). `608:INIT_A_CHOI`
+(DATA.-1- `0xe18fc`) likewise indexes `_QUESTION`
+by six bytes. The later players' 14/8/26-byte dialogue format does not apply.
+
 ## Script modules
 
 36 modules, 125 120 bytes, defining 1299 words: 695 colon definitions, 472

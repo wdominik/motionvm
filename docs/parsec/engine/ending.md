@@ -149,7 +149,8 @@ returns with the location word at `FFFFh`, which no other path leaves.
 2. The strip blacked and the effects stopped (BF `0x0D9CB`), sample 1; the
    room's view shrinking from the whole playfield into the window at
    (`67h`, `11h`), `72h` by `35h`, four levels a hundredth, sample 1 again
-   a quarter of the way (BF `0x0DAAB`–`0x0DB8D`).
+   when the shrink level reaches `20h` of `100h`, one eighth of the
+   parameter range (BF `0x0DAC7`–`0x0DAE4`).
 3. Module 11 played endlessly; slot 6 of `INTROS.DAT` with the shrunk view
    pasted into its window, its colors — slot 7, from `20h` — faded in a
    level a retrace (BF `0x0DBB9`–`0x0DCEE`).
@@ -164,8 +165,18 @@ returns with the location word at `FFFFh`, which no other path leaves.
 5. The music faded over 2 000 ms, the whole DAC faded to black, the music
    and the effects stopped (BF `0x0DDDB`–`0x0DE46`).
 
+The owner-1 redraw hold suppresses the complete normal panel painter:
+strip, items, status line and band darkening (BF `0x07B45`–`0x07B64`,
+`0x075CB`–`0x075D4`). The last painted band remains while the room and
+tasks continue; the hold has no timed expiry here. After the handler's
+200-hundredth wait, the ending draws directly over those pixels.
+
 Nothing skips the first three; the mouse is sampled again from the roll
-on (BF `0x0DD3D`). The routines are the library's, Dunkle Schatten's by
+on (BF `0x0DD3D`) and the private key queue is flushed (BF `0x0DD42`).
+A subsequent key ends the roll: the poll sets a nonzero event for it
+(BF `0x18367`, `0x18381`), and the roll exits on any nonzero event
+(BF `0x0DDD4`–`0x0DDD8`). Mouse events that bypass the key getter are
+nonzero and also end the roll (BF `0x18353`–`0x1835E`). The routines are the library's, Dunkle Schatten's by
 their instructions: its drawing, its music and palette, its roll, its
 scaler and its palette scale.
 

@@ -240,8 +240,6 @@ loading runs `GET`, `INCLLOC`, `GETANIM` and `=>GETAS` on the slot and then
 - **The issue-number tables end in 2000**, and what the puzzle does with a
   wrong number on a modern date is unread
   ([ledger](../../open-questions.md#motion-16-bit)).
-- **What the 43 animation catalogs in blocks 101–108 and 125–159 hold** has
-  not been classified the way Die Enviro-Kids greifen ein's have.
 - **Location 12.** Its hotspots — a door, a window, a telephone, a desk, a
   bookend, two chairs — do not say whose office it is.
 

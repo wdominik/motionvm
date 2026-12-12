@@ -60,12 +60,12 @@ Maik."*
 
 ## Blocks
 
-130 blocks in four families (see [Blocks](../../motion16/formats/blocks.md)):
+130 blocks in three families (see [Blocks](../../motion16/formats/blocks.md)):
 
 | Ids | Count | What |
 |---|---:|---|
 | 1–5, 7–11 | 10 | PSM 2 music, 9 017 to 39 387 bytes |
-| 116, 125–129, 131–180 | 57 | Animation catalogs, 110 to 1430 bytes |
+| 116, 125–129, 131–180 | 56 | Dialogue fields, 110 to 1430 bytes |
 | 201–215, 217 | 16 | Item tables, 1120 bytes each |
 | 401–415, 417 | 16 | Walk routes, 452 bytes each |
 | 601–615, 617 | 16 | Extended routes, 300 bytes each |
@@ -73,6 +73,15 @@ Maik."*
 
 The four per-location ids are 200, 400, 600 and 800 plus the location
 number, for locations 1–15 and 17.
+
+The dialogue fields are loaded by `614:->DIAL` from module-607 descriptors,
+not by `GETANIM`. Their total is `14 × 601 + 8 × 2058 + 26 × 185 = 29 688`
+bytes; `ENVIRO.EXE 0d34:0f25–0f59` locates the line and branch regions.
+Block 116 is `14 × 7 + 8 × 30 = 338` bytes, without a header. Block 174
+contains two branches although `607:dial50` declares one; node 2001 reaches
+its second branch because the consumer does not use that count as a bound
+(`0d34:0fc8–0fdc`). Blocks 148 and 150 retain descriptors `dial24` and
+`dial26` but no named script calls. See [dialogue fields](../../motion16/formats/blocks.md#dialogue-fields).
 
 ## Script modules
 

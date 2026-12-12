@@ -74,11 +74,13 @@ and `XGFXSAMPLE` are in the kernel and called zero times.
 
 ## The integrity chain
 
-No other game in the corpus ships one. `VRCHKSUM.EXE` — a PRSC-compressed MZ
-binary that signs itself *VRCHKSUM 1.00, (C) … The Art Department* — is run by
+No other game in the corpus ships one. `VRCHKSUM.EXE` — an MZ binary with a
+PRSC wrapper around an LZ decompressor, signing itself *VRCHKSUM 1.00,
+(C) 1994 by The Art Department* — is run by
 the launcher as `vrchksum /cmd:testbinary /bin:original.bin` and reports on the
-fourteen files named in `ORIGINAL.SCR`: everything shipped except the three
-files the check itself consists of and the installer's `CONFIG.DAT`.
+fourteen files named in `ORIGINAL.SCR`, including `VRCHKSUM.EXE` itself.
+The five files outside that list are `AFRIKA.BAT`, `CONFIG.DAT` and the three
+`ORIGINAL.*` files (`ORIGINAL.SCR`, offsets 0x00–0xAC).
 
 `ORIGINAL.REP` is the readable form, one line per file:
 
@@ -88,14 +90,49 @@ files the check itself consists of and the installer's `CONFIG.DAT`.
 [CRC E038AD7A] [ 4827543 Bytes] DATA.-2-
 ```
 
-All fourteen sizes match the files on disc exactly. The checksum column does
-not match any standard CRC-32 variant — zlib, BZIP2, JAMCRC, MPEG-2, POSIX and
-XFER were all tried against `SOUND.EXE`, whose zlib CRC-32 is `C00814B6` where
-the report claims `31B54817` — so the algorithm is `VRCHKSUM.EXE`'s own and
-sits inside the compressed image, unread.
-`ORIGINAL.BIN` is the same report in a form the checker reads back: a
-`VRCHKSUM_BINARY\0` magic and 1908 bytes of high-entropy data with no readable
-file names.
+All fourteen sizes and checksum values match the files on disc exactly.
+The eight hex digits are **two CRC-16 values concatenated**, not a CRC-32:
+first polynomial `0x1021`, then `0x4321`. Both use width 16, initial value
+zero, bytes in file order, bits MSB-first, no input/output reflection and
+final XOR zero. For each file byte `b`, XOR `b << 8` into the accumulator, then repeat
+eight times: shift left one bit, XOR the polynomial if the old bit 15 was
+set, and keep the low 16 bits. There are no extra zero bytes at the end.
+For `SOUND.EXE` the two results are `31B5` and `4817`, printed as `31B54817`.
+
+The PRSC entry `0219:01D0` decrypts its wrapper, which transfers to the LZ
+loader at `01FE:000E`; decompression produces 0xB570 bytes with entry
+`0000:0000`. The following routine addresses are relative to that unpacked
+load image, without an MZ header or DOS load base. The checksum caller at
+`0000:0A98` passes `1021`, stores its result at record +0x84, then passes `4321` and stores at +0x86. The table
+builder is `00FB:0000`, the byte update is `00FB:0038`, and `0000:0B49`
+starts the accumulator at zero. The file loop reads at most 0x7D00 bytes
+at a time, carrying the CRC between chunks (`0000:0B59–0BBC`); the return at
+`0000:0BE5` applies no final transformation. The report format at image
+0x273D is `[CRC %04X%04X] [%8li Bytes] %s\r\n`.
+
+`ORIGINAL.BIN` has a 20-byte clear header and fourteen 136-byte records:
+
+| Offset | Meaning |
+|---|---|
+| File +0x00 | 16 bytes `VRCHKSUM_BINARY\0` |
+| File +0x10 | Signed little-endian 32-bit negative total file size: -1924 (`7C F8 FF FF`) |
+| File +0x14 | Start of the XOR-obfuscated records |
+| Record +0x00 | 128-byte NUL-terminated, zero-padded filename |
+| Record +0x80 | Little-endian 32-bit file size |
+| Record +0x84 | Little-endian CRC-16 with polynomial `0x1021` |
+| Record +0x86 | Little-endian CRC-16 with polynomial `0x4321` |
+
+The body is deterministic obfuscation. Set a 32-bit state to zero once,
+then for every body byte update
+`state = (state * 0x0019660D + 0x36191149) mod 2^32` and XOR the byte with
+`((state >> 16) & 0xFF) | 0x11`. The stream continues across record
+boundaries. Seed and generator are `0135:0004` and `0135:0022`; the writer
+XOR loop is `0000:05DB–05F8`, its matching reader is `0000:0819–0836`.
+The writer negates the completed file size and rewrites the header at
+`0000:0681–06BB`; the reader checks that size at `0000:07AF–07C6`.
+Decoding recovers all fourteen report records, and re-encoding reproduces
+all 1924 bytes exactly. The 1908 bytes after the signature therefore
+comprise four clear size bytes and 1904 obfuscated record bytes.
 
 None of this runs under motionvm, which opens the container and the player
 binary directly. The chain is documented because it is part of what the game

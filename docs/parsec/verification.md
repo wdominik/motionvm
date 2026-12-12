@@ -136,9 +136,26 @@ Against lossless recordings of the original under DOSBox-X:
   program, the options and their confirmations agree pixel for pixel; in
   the Pforte and the corridors every frame of the recording has a matching
   frame of the runtime within a few frames of where the replay takes it.
-  What differs depends on the generator alone, whose state those
-  recordings do not let be reproduced
-  ([open questions](open-questions.md#bi-fi-2)).
+  What differs there depends on the generator alone. A recording started
+  through `BIFI.BAT` on `core = normal`, `cycles = fixed 25000`, from the
+  title program through the options, the Kaffee and the Pforte to the
+  first corridor, measures its dissolve at 158 807 draws. A build of the
+  runtime that differs only in taking that count matches the people at
+  the Kaffee's table and the tint of the Kaffee's exit effect, and in the
+  corridor every frame but two, which differ by three pixels; of the
+  recording's 18 827 frames, 16 976 have a matching picture. With its own
+  count of 158 808 the runtime differs at the table and in the exit's tint
+  ([departures](departures.md), [open questions](open-questions.md#bi-fi-2)).
+- **Bi-Fi 2's played-through ending**, through an original-layout save
+  exported before the final Bi-Fi-room scene. The original restores the
+  flags and all fifteen carried items; the scene takes the Drehbuch and
+  enters the Kaffee on entry 6. The hold leaves all 23 040 pixels of rows
+  128–199 unchanged for 200 hundredths, matching the runtime: no status
+  text or task caption over the band, six visible items from scroll 8.
+  The room above continues animating. The complete credits roll is recorded,
+  then an ordinary A produces event `FFFFh` and exits. Full picture and
+  music-stream equality remains narrower than this panel/key result
+  ([open questions](open-questions.md)).
 - **The way out of `XP01`** ([the way out](engine/ending.md)), reached by
   setting the location word as the main loop begins, under the DOSBox-X
   debugger. Dunkle Schatten's quit agrees frame for frame: every level of

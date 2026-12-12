@@ -90,6 +90,34 @@ Against lossless recordings of the original under DOSBox-X:
 - **The box fades**, ring for ring — same widths on all four sides, same
   cadence — and the text drawer's outline, against a played capture.
 
+### Hilfe für Amajambere, on the 1995 16-bit build
+
+- **The opening menu**, location 20, pixel-exact against a lossless DOSBox-X
+  capture: all 64,000 pixels agree on six-bit DAC colors, including the
+  pointer at the same position; the 60 used palette indices also have a
+  one-to-one mapping to the captured colors.
+- **The six opening story pages and all fifteen sampled airport frames**,
+  reached through *Zum Spiel*, agree on all 64,000 pixels in order when
+  input and random results are synchronized. A DOSBox-X debugger trace
+  records 478 RANDOM calls (`BMZ.EXE 12bb:1198` → `10ed:04ae`), including
+  both clock reads at `10ed:0438`. A test-only replay uses the recorded
+  mouse state at native frame boundaries and verifies 476 calls in the
+  same frame, script site, bound and result. All 22 selected pictures,
+  including the menu, match in full RGB. They also match the earlier
+  capture's samples. The earlier 2–14-pixel face differences reflected
+  input/animation phase as well as the deterministic zero clock: aligning
+  input alone leaves two-pixel differences in eight later samples;
+  recorded RNG results remove those too. The product's normal zero-clock
+  behavior is unchanged. This checks sampled pictures and the recorded
+  callback sequence, not wall-clock cadence or the whole dialogue.
+- **The recorded opening music session**, 44.1 seconds of OPL2: tune 4,
+  its fade and stop, then menu tune 1. The opening snapshot agrees over
+  every register either side sets, and all 2,675 changed writes after its
+  84-register snapshot agree in order and value through the recording's
+  end. The replay retains the driver's register shadow across tunes. The
+  fade's sequencer phase is fitted to the recording; wall-clock timing and
+  the silent gap between tunes are not compared.
+
 ### Victor Loomes – Das Spiel, on the oldest 16-bit build
 
 - **The whole intro**, picture for picture: the eight pictures it holds — the
@@ -196,18 +224,20 @@ business over the undamaged files.
 
 ## What has not been compared
 
-Interaction, dialogue, walking, savegames, the verb menu and most locations of
-every game it plays have never been differentially compared against a recording —
+Beyond the opening paths named above, interaction, dialogue, walking, savegames,
+the verb menu and most locations have not been compared against a recording —
 Checker 2000's story scenes past the schoolyard and its twenty mini-games
 among them, its speech only as far as its three first files' frames, and its
 sound effects — the samples that sound beside the voice, and the two the
 beach and the schoolyard loop under a passage — read out of the sound
 layer's slot walk and the mixer's end check and not yet heard against a
 recording — and
-**nothing of Jeff Jet or Hilfe für Amajambere has been**. Victor Loomes is
+**nothing of Jeff Jet has been**. Hilfe für Amajambere is covered through
+its opening menu, story pages and sampled airport frames, with the music
+recorded through the menu; later locations remain unchecked. Victor Loomes is
 covered as far as its intro reaches and no further, and Falsches Spiel mit
 Eddie M. as far as its intro's tune: what a played room looks like there is as
-unchecked as it is for the other two, and so is the cut `PLAYSAMPLE` makes in
+unchecked as it is for Jeff Jet, and so is the cut `PLAYSAMPLE` makes in
 a playing tune, read out of the binary and not yet heard: the recording that
 holds the sample it plays after had stopped the intro's tune by key before the
 effect, and in shipped play only the score jingle can be under an effect — a

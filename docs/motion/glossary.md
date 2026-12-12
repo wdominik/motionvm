@@ -8,7 +8,7 @@
   per tick, and the unit a step of the engine is while one runs.
   [Transitions](motion32/engine/transitions.md), [16-bit](motion16/engine/transitions.md).
 - **Block** — a resource of the `Block` segment: mixed binary data — a song,
-  an animation catalog, a location's tables. [32-bit](motion32/formats/blocks.md),
+  a dialogue field, a location's tables. [32-bit](motion32/formats/blocks.md),
   [16-bit](motion16/formats/blocks.md).
 - **Build** — one shipped binary of an engine, each with its own kernel
   table: the 16-bit engine's five, `ENVIRO.EXE`, `BMZ.EXE`, `HPPLAY.EXE`,

@@ -150,7 +150,13 @@ impl Adventure {
         if self.tasks.t[0].kind == 5 {
             self.menu_hover();
         }
+        // The query answers for its entry kind even when a choice starts
+        // a text: DS1 `0x0E176` returns 2 from the menu arm.
         let busy = self.task_query();
+        if matches!(self.tasks.t[0].kind, 3..=5) {
+            self.dispatch_input();
+            self.input_event = None;
+        }
         self.mode_step(busy);
         // `0x0FB91`: an exit asked for ends the frame; `0x0FB9E`: a script
         // that holds the input lets nothing else happen — in a build that
@@ -168,6 +174,7 @@ impl Adventure {
         if self.options_up() {
             return;
         }
+        self.dispatch_input();
         self.hover_frame(busy);
     }
 
@@ -1242,8 +1249,9 @@ impl Adventure {
         }
         self.pointer_thaw();
         if self.profile.hover_on_polls {
-            self.pointer_poll();
-            self.pointer_poll();
+            self.key_flush();
+            self.input_poll();
+            self.input_poll();
         }
         self.pointer_on();
     }

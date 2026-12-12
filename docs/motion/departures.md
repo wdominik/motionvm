@@ -510,19 +510,20 @@ number is 0, so it draws nothing at all. No shipped script does that, and
 reproducing it could only ever turn a working picture blank, so here those
 words leave a picture a picture ([descriptors](motion16/engine/descriptors.md)).
 
-**A location whose block the game does not ship is refused, where the original
-carried on.** Hilfe für Amajambere's location 7 has no item table — block 307
-is absent, and its occupancy word agrees — while `INCLLOC` loads block
-`300 + N` for every location it enters. The original's `GET` (`BMZ.EXE`
-`12bb:0e91`) tests the resolved block for null, calls its own error reporter
-with code `0xE` — *Fehler diverser Natur (FDN)* — and returns with the
-destination unfilled, so the room comes up holding whatever the previous
-location left in `_LDITEM`. motionvm refuses instead, naming the block: a
-missing resource is not a no-op here, because something downstream reads the
-memory that should have been filled, and a room furnished from another room's
-table is a wrong picture rather than a stopped one. The room is reachable in
-play, from location 11
-([open questions](open-questions.md#motion-16-bit)).
+**A forced request for an unavailable location names the missing resource.**
+Hilfe für Amajambere's location 7 lacks block 307; ordinary play supplies no
+transition into it. motionvm reports the missing block when a forced request
+reaches `INCLLOC`. The original falls back to opening `307.blk`
+(`BMZ.EXE 008c:0c59–0c66`). The open helper invokes the installed disk-error
+callback (`148a:0091`, `148a:05f9` → `008c:0ccb`), displaying
+“Disketten-Fehler. Falsche Disk im Laufwerk?” with “Weiter”. Acknowledgement
+returns 2 (`008c:0d3f`, `0ddb`), which makes the helper retry (`148a:009a–009d`).
+Mouse, Enter and Escape acknowledgements were checked under DOSBox-X: the
+same absent file is retried and the interpreter's error flag remains zero.
+The error-0xC branch at `008c:0c71` is downstream of that open and is not
+reached by these responses. A named failure replaces this unproductive
+retry dialog without inventing an item table
+([game structure](games/hfa/game-structure.md#location-7)).
 
 **Modules are placed first-fit from address `0x100` upward; the original
 stacks them.** `=>GET` (`ENVIRO.EXE` file `0x176ac`) appends a module at the

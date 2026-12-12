@@ -16,7 +16,7 @@ programs, unless a sentence names another title.
 | Released | 1994 — every file `FILES.DOK` lists, 1994-10-24 |
 | Commissioned by | Bundesministerium des Innern, Bonn — *Herausgeber* |
 | Concept | Platzer Kommunikation GmbH, München — *Konzeption und Beratung* |
-| Made by | The Art Department WA GmbH, Bochum — *Realisierung* |
+| Made by | The Art Department WA GmbH, Bochum — *Realisierung*; the title program also shows *freelance development*'s logo ([boot](../../engine/boot.md)) |
 | Engine | PARSEC — `XP00.EXE` and `XP01.EXE`, *A PARSEC Production* |
 | Display | 320×200 in 256 colors |
 | Asked of the machine | An AT with an 80286, DOS 3.30, VGA or MCGA, about 550 KB of free memory and 1.7 MB on the disk; an Ad Lib card for the music |

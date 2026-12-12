@@ -8,7 +8,7 @@ Fifteen files, and motionvm opens five of them.
 
 | File | Size | Date | What it is |
 |---|---:|---|---|
-| `DATA.-1-` | 216 697 | 1994-10-13 | Volume 1 of the container: the scripts, the texts, the per-location tables, the catalogs |
+| `DATA.-1-` | 216 697 | 1994-10-13 | Volume 1 of the container: the scripts, the texts, the per-location tables, the dialogue fields |
 | `DATA.-2-` | 1 265 145 | 1994-10-10 | Volume 2: 995 sprites, every palette, both fonts, the font reference table, the samples and the songs |
 | `DATA.-3-` | 1 195 841 | 1994-10-10 | Volume 3: 774 sprites |
 | `STERN.EXE` | 167 334 | 1994-10-06 | The player — [read, not run](../../motion16/engine/stern-exe.md) |

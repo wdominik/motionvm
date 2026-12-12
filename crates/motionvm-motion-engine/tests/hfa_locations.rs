@@ -34,16 +34,14 @@ const LOCATIONS: std::ops::RangeInclusive<i32> = 1..=20;
 
 /// The one location the game ships no item table for.
 ///
-/// `INCLLOC` loads block `300 + N` into `_LDITEM` unconditionally, and block
-/// 307 is not in the container — flag and offsets agree that it was never
-/// written. The original engine does not paper over it either: its `GET`
-/// (`BMZ.EXE` `12bb:0e91`) tests the resolved block for null and, finding
-/// none, calls its own error reporter with code `0xE` — *Fehler diverser Natur
-/// (FDN)*, the last of the fifteen messages at file `0x20626` — and returns
-/// with the destination unfilled. The room is reachable in play, from location
-/// 11, so this is a fault in the shipped game rather than in the reading of
-/// it; motionvm refuses the location by name where the original carries on
-/// with a stale table.
+/// `INCLLOC` requests block 307 unconditionally for this forced destination.
+/// No shipped item EXIT supplies 7: block 311 has exits 1, 3, 10 and 5 at
+/// DATA.-1- `0x28c30`, `0x28c50`, `0x28c70` and `0x28c90`; its macro adds only
+/// the LASTLOC return. The retained `7 NEXTLOC !` at `0x38a8e` is not a
+/// normal-play route. The original retries the missing loose 307.blk after
+/// its disk-error dialog returns 2 (`BMZ.EXE 008c:0d3f`, `148a:009a–009d`),
+/// before the error-0xC branch at `008c:0c71`. A forced request here instead
+/// fails explicitly with the block id.
 const WITHOUT_ITEM_TABLE: i32 = 7;
 
 /// `RUN` up to the first frame of the game's own loop: the intro clicked

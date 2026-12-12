@@ -886,3 +886,7 @@ mod tests {
         assert_eq!(cursor.advance(&x.roll, 0x36), 0);
     }
 }
+
+#[cfg(test)]
+#[path = "ending_input_tests.rs"]
+mod input_tests;

@@ -67,13 +67,6 @@ is how many passes a tick is divided into, which on the original is the
 machine's speed and not the program's. The animator's extra passes with a
 delta of 0 are those the original runs and this engine does not.
 
-**One keystroke a step.** The BIOS keeps fifteen keystrokes in its ring
-and drops a sixteenth; the program takes them out one call at a time. Here
-a press goes into such a ring and the game is handed one keystroke a step,
-before the step runs. How many the original's frame pass takes when more
-are waiting is not read ([open questions](open-questions.md)); keys typed
-faster than the steps run land in later steps rather than being lost.
-
 **The timer's countdowns start a full period away.** The countdowns the
 interrupt handler keeps per group (`1950:E6/E8/EA`) are zero in the
 shipped program, and where they stand when a location is entered depends
@@ -93,7 +86,10 @@ at `A414h:AD4Bh` after it in Dunkle Schatten, which is 158 215 steps; at
 `C799h:5296h` in Captain Zins (its seed at `1D77h:0004h`), 158 282 steps;
 and at `336Eh:4008h` in Bi-Fi 2 (its seed at `203Dh:0002h`), 158 808
 steps. Nothing hands `XP01` a seed: in each the seed's two words ship as
-zero. Every dissolve here takes its title's count, the one at the start and the
+zero. On one machine the count still varies with the input before the
+dissolve: Bi-Fi 2 started through `BIFI.BAT` on the same settings, with
+the title program's click moved by a few timer ticks, takes 158 822,
+158 806 or 158 807 draws. Why a click's timing moves it is not read. Every dissolve here takes its title's count, the one at the start and the
 ones in game. The pattern is the
 reference machine's; what the generator rolls after it — every random
 choice the game makes later — follows from it as it does there.

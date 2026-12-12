@@ -11,7 +11,11 @@ Addresses on this page are offsets into that unpacked image, linear
 (`seg · 16 + off`), unless a sentence names `XP00.EXE`. `BIFI.BAT` runs
 `xp00.exe`, the title program, and `xp01.exe` only when it left
 errorlevel 0. `LIESMICH.DOK` and `BIFI.DOK` spell the title as *Bi-Fi 2 -
-Action in Hollywood*.
+Action in Hollywood*. The title program names the makers in pictures,
+not in text: after the Bi-Fi logo it shows *The Art Department*'s and
+*freelance development*'s, as Captain Zins's does; Dunkle Schatten
+credits *The Art Department WA GmbH* and shows the same *freelance* logo
+([boot](../../engine/boot.md)). Its credits list people only.
 
 The game is installed here into `BIFI2`, and its key is `bifi2`:
 `MOTIONVM_GAMEDATA_BIFI2`, `saves/bifi2/`, `docs/parsec/games/bifi2/`.
@@ -72,9 +76,9 @@ is row 1, the Kaffee, on entry 0.
 
 The Kaffee is the conversation a fresh game opens with and the story
 comes back to between its chapters: the entry it is entered by, 0 to 8,
-is the scene that plays (`0x107D7`), and the row at `DS:182Ch` names the
+is the scene that plays (`0x10877`), and the row at `DS:182Ch` names the
 location each entry goes on to — the Pforte, location 4, from entry 0
-(`0x10920`).
+(`0x108C5`).
 
 ## Its library build
 

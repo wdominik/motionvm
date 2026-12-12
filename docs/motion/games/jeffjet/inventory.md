@@ -88,7 +88,7 @@ credits, 20 and 21 the comments Jeff makes about what he looks at.
 | Ids | Count | What |
 |---|---:|---|
 | 1–9 | 9 | PSM 2 music, 22 975 to 39 130 bytes |
-| 125–182 | 58 | Animation catalogs, 162 to 3140 bytes |
+| 125–182 | 58 | Dialogue fields, 162 to 3140 bytes |
 | 201–213 | 13 | Item tables, 1120 bytes each |
 | 401–413 | 13 | Walk routes, 452 bytes each |
 | 601–613 | 13 | Extended routes, 300 bytes each |
@@ -96,6 +96,18 @@ credits, 20 and 21 the comments Jeff makes about what he looks at.
 
 The four per-location ids are 200, 400, 600 and 800 plus the location number,
 for locations 1–13 with no gap.
+
+Module 614's `->DIAL` loads these fields with `GET`; `HPPLAY.EXE
+0d03:0d89–0dbd` locates lines after 14 bytes per answer and branches after
+another 8 bytes per line; branches are 26 bytes (`0d03:0e34`). Their total
+is `14 × 3233 + 8 × 5159 + 26 × 206 = 91 890` bytes. All 54 retained
+module-607 descriptors reconcile exactly. Blocks 163, 165, 167 and 174 have
+no retained descriptor; their inferred A/L/B counts are 10/46/2, 10/25/7,
+3/15/0 and 6/16/3. Block 141 has `dial17` but no named script call.
+
+None of the 58 field-leading words is `FFFF`. Answer +2 is the chain
+terminator (`0d03:114c–1174`); there is no catalog header. See
+[dialogue fields](../../motion16/formats/blocks.md#dialogue-fields).
 
 ## Script modules
 

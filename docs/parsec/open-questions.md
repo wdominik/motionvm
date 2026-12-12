@@ -36,13 +36,6 @@ with the original's: row 30 pixel for pixel in all 38 frames of a capture
 the binding — every record's id, position and defaults — has not been held
 against a dump of it.
 
-## Input
-
-**How many keystrokes a frame pass takes.** The program takes keystrokes
-out of the BIOS's ring one call at a time; how many of them its frame pass
-takes in one pass when more are waiting is not read
-([departures](departures.md)).
-
 ## Captain Zins
 
 **The title program's open readings.** Captain Zins's `XP00` is built
@@ -66,49 +59,47 @@ settled:
 
 ## Bi-Fi 2
 
-**What the generator decides in the first rooms.** The DOSBox-X
-recordings of Bi-Fi 2 at hand were made with `core = dynamic` and
-`cycles = max`, so how many draws the options' dissolve took in them, and
-with it the generator's state from then on, cannot be reproduced. Against
-them, the title program, the options and their confirmations agree pixel
-for pixel, and in the Pforte and the corridors every frame of the
-recording has a matching frame of the runtime within a few
-frames of where the replay takes it. What still differs depends on the
-generator alone: the people at the table in the Kaffee, whose animation
-rolls its course and comes out otherwise for another dissolve count, and
-the tint of a location's exit effect, one of six the leaving rolls
-(`push 6 ; push 1 ; call far 203Dh:0024h`, `0x09D30`–`0x09D34`, in
-`09B6h:018Eh`; Dunkle Schatten's `0x0ED42`). The runtime
-takes the count measured with the game started through `BIFI.BAT` on
-`core = normal`, `cycles = fixed 25000` ([departures](departures.md)).
-Recordings made that way, started through `BIFI.BAT`, would settle it.
+**The frames of the first rooms that no picture matches.** A recording
+started through `BIFI.BAT` on `core = normal`, `cycles = fixed 25000`
+takes 158 807 draws in its dissolve, and the reference count of 158 808
+has not been recorded again; the count moves with the title program's
+click ([departures](departures.md)). Against a runtime that takes the
+recording's count, 1 851 of the recording's 18 827 frames match no
+picture of the replay. Most of them can be put together from rows of
+neighbouring pictures, as if taken while the screen was being painted;
+three cannot, and two frames in the corridor differ by three pixels. Why
+is not established, and the replay's timing is not synchronized with the
+recording's ([verification](verification.md)).
 
-**What the held band keeps off the screen before the end.** Entered on
-entry 6, the Kaffee holds the band's redraw for its owner 1
-(`0751h:0635h`, `0x1090E`) and lets the frame pass run alone for `C8h`
-hundredths before the end's sequence begins
-([the way out](engine/ending.md#bi-fi-2)). Which redraws of the strip and
-the band the hold keeps back in those two seconds is not read. The runtime
-records the hold, and draws the strip and the band whole every frame. A
-recording of the original's end, or a reading of what the strip's painter
-does with the held owners, would settle it.
+The played-through ending's held band is now recorded from an original-layout
+save, through the final Bi-Fi-room scene and Kaffee entry 6. The status line
+is empty; the retained strip shows the Labyrinth-Karte, Bedienungsanleitung,
+Wagenheber, Zettel, Wasserpistole and Eimer. All lower 72 rows agree with the
+runtime and remain unchanged over 200 hundredths while the room animates.
+This settles that route's retained panel, not every possible final inventory
+or a task overlay under other inputs ([verification](verification.md)).
 
 ## The way out of `XP01`
 
 The sequences after the main loop ([the way out](engine/ending.md)) are
 held against recordings that set the location word as the main loop
-begins, out of the start's options, and end each part with a click. Not
-held against the original:
+begins, out of the start's options. Bi-Fi 2 additionally has a recording
+from a played-through save, through the final scene, hold and complete
+credits roll, ended by an ordinary letter after the queue flush. Still
+not established against the original:
 
-- The music: what each sequence asks of the driver is read off the
-  program, not compared with a recording of the original's.
+- Full music-stream agreement. Bi-Fi 2's ending has an OPL recording and
+  a comparison of snapshots and ordered changed writes. Long runs agree,
+  but the inherited register state and transition/fade boundaries do not;
+  the complete stream is not verified. The other endings' music requests
+  remain read from the program without an original recording comparison.
 - The way in through the game: Dunkle Schatten's −1 from the JZ's last
   state or the F1's event, Captain Zins's from Money's third scene, and
   with it the last picture the parade fades out of.
-- A key: the sequences end on any event the poll reports, a key among
-  them as the program reads it; only clicks were recorded, and a key
-  injected the same way did not end the credits of Captain Zins's title
-  program.
+- Captain Zins's title-program key capture remains the separate question
+  above. Bi-Fi 2's XP01 roll has now been observed accepting an ordinary
+  A after the initial private-queue flush: event word `FFFFh` reaches the
+  exit branch (`0x0DD42`, `0x18367`, `0x0DDD4`–`0x0DDE5`).
 
 ## See also
 

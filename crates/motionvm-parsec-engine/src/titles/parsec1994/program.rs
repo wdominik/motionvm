@@ -21,8 +21,8 @@ use motionvm_render::{Framebuffer, Palette};
 use super::logic::{LogicTable, Visit};
 use super::title::host::{Ending, Endings, Exit};
 use super::{
-    Adventure, Api, Callback, Cfg, DsMap, Event, Files, Hook, Kinds, LibraryMap, MenuKey, MusicMap,
-    Opened, OptionsInput, OptionsMap, PointerMap, Profile, Request, SaveMap, cfg_read, sav_valid,
+    Adventure, Api, Callback, Cfg, DsMap, Event, Files, Hook, Kinds, LibraryMap, MusicMap, Opened,
+    OptionsMap, PointerMap, Profile, Request, SaveMap, cfg_read, sav_valid,
 };
 use crate::error::{Error, Result};
 use crate::exe::Image;
@@ -416,6 +416,11 @@ impl Program {
                 None
             }
         };
+        if let Some(ending) = &mut self.ending {
+            // The ending stays in XP01; its own flush, not a new library,
+            // decides which keys survive (BF `0x0DD42`).
+            ending.lib_mut().keys = std::mem::take(&mut self.inner.keys);
+        }
         self.over = self.ending.is_none();
         if self.build.settings_after_ending {
             if self.over {
@@ -511,49 +516,17 @@ impl Program {
             return;
         }
         self.inner.notice = None;
-        // Either button is a click: the dispatcher sends events 5, 6 and 7
-        // the same way (`cs:1479h`), and only the strip's arrows tell the
-        // second button apart.
-        if self.inner.options_up() {
-            self.inner.options_input(OptionsInput::Click);
-        } else {
-            self.inner.button = if left {
-                super::input::BUTTON_FIRST
-            } else {
-                super::input::BUTTON_SECOND
-            };
-            self.inner.click();
-            self.inner.button = super::input::BUTTON_FIRST;
-        }
+        self.inner.input_buttons |= if left { 1 } else { 2 };
     }
 
-    /// A key as `179Eh:0611h` maps it (see the title's `key`): the
-    /// options take it while they are up, then the choice menu, then the
-    /// game.
+    /// One host make/repeat has passed the pointer hook and the BIOS IRQ
+    /// feeds it to the private ring (DS1 `0x17EBF`–`0x17EFA`).
     pub(crate) fn key(&mut self, mapped: u16) {
         if let Some(e) = self.ending.as_mut() {
             e.key(mapped);
-            return;
+        } else {
+            self.inner.keys.interrupt([mapped]);
         }
-        if self.inner.options_up() {
-            self.inner.options_input(OptionsInput::Key(mapped));
-            return;
-        }
-        // The choice menu's own table (`cs:11ACh`, `0x0E0B6`): `20h` and
-        // `101h` take, `105h` and `106h` move. With the pointer library's
-        // hook in, Space and Enter never reach it — they are the pointer's
-        // buttons (`keyboard`) — and Tab and Shift-Tab do.
-        if self.inner.menu.up {
-            let key = match mapped {
-                0x20 | 0x101 => MenuKey::Select,
-                0x105 => MenuKey::Down,
-                0x106 => MenuKey::Up,
-                _ => return,
-            };
-            self.inner.menu_key(key);
-            return;
-        }
-        self.inner.key_event(mapped);
     }
 
     /// One tick of the program: `false` once the main loop is over.

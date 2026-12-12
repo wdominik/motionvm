@@ -47,7 +47,9 @@ mod effects;
 mod frame;
 pub(crate) mod image_records;
 mod input;
+mod input_poll;
 pub(crate) mod install;
+mod key_ring;
 pub(crate) mod keyboard;
 pub(crate) mod logic;
 mod menu;
@@ -87,9 +89,7 @@ pub(crate) use mode::{Gate, GateMap, TWIN};
 pub(crate) use movers::MoverRt;
 pub(crate) use music::{MusicMap, Request};
 pub(crate) use objects::{HotspotRt, LIVE as OBJECT_LIVE, ObjectRt};
-pub(crate) use options::{
-    Input as OptionsInput, KEY_ESCAPE, KEY_TAB, Opened, OptionInks, OptionsMap,
-};
+pub(crate) use options::{KEY_ESCAPE, KEY_TAB, Opened, OptionInks, OptionsMap};
 pub(crate) use profile::{LibraryMap, Profile};
 #[cfg(test)]
 pub(crate) use savegame::sav_check;
@@ -348,6 +348,14 @@ pub(crate) struct Adventure {
     /// The event of the click being taken, `[184Eh]`:
     /// [`input::BUTTON_FIRST`] or [`input::BUTTON_SECOND`].
     pub(crate) button: u16,
+    /// IRQ-fed keys, consumed at `179Eh:01B0h`, never by a frame pass.
+    keys: key_ring::KeyRing,
+    /// Mouse presses accumulated until the next library poll.
+    input_buttons: u16,
+    /// The event record left by the last poll (`DS:184Eh`).
+    input_event: Option<title::Event>,
+    /// The key payload beside the event (`DS:1852h`).
+    input_key: u16,
     /// What the scenes of this location are about: the program's own
     /// array of subject slots at `DS:1D56h`, filled by the entry function.
     pub subjects: Subjects,
@@ -505,6 +513,9 @@ pub(crate) struct Adventure {
     pub status_dim: u16,
     /// The measured panel state machine, once opted into with its curves.
     panel_colors: Option<crate::titles::palette1994::PanelColors>,
+    /// The last normal panel pass, before task captions and the pointer.
+    /// A redraw hold retains these indices while the room keeps animating.
+    retained_panel: Framebuffer,
     /// The post-entry ramp, restored after transition effects (`0x0EC84`).
     entry_ramp: Option<(u8, Vec<u8>)>,
     /// Flag words the machine wrote into a loaded dialogue, by record.
@@ -800,6 +811,10 @@ impl Adventure {
             scroll: 0,
             items_drawn: false,
             button: input::BUTTON_FIRST,
+            keys: key_ring::KeyRing::default(),
+            input_buttons: 0,
+            input_event: None,
+            input_key: 0,
             subjects: Subjects::default(),
             logic_table: None,
             room_roll: None,
@@ -846,6 +861,7 @@ impl Adventure {
             script: Script::default(),
             status_dim: 0,
             panel_colors: None,
+            retained_panel: crate::draw::display(),
             entry_ramp: None,
             record_flag_writes: BTreeMap::new(),
             verb_chosen: 0,
@@ -1419,8 +1435,9 @@ impl Adventure {
     /// (`179Eh:091Ah`, `0x0EC89`), the tasks last (`0x0ED02`).
     fn finish_entry_tail(&mut self) {
         self.pointer_thaw();
-        self.pointer_poll();
-        self.pointer_poll();
+        self.key_flush();
+        self.input_poll();
+        self.input_poll();
         if self.hover_enabled {
             self.pointer_on();
         }
@@ -1977,6 +1994,15 @@ impl Adventure {
             p.frame();
         }
         self.sync_panel_colors();
+        if !self.panel_redraw_held() {
+            let mut panel = crate::draw::display();
+            self.paint_panel(&mut panel);
+            self.retained_panel = panel;
+        }
+    }
+
+    fn panel_redraw_held(&self) -> bool {
+        self.panel_colors.as_ref().is_some_and(|p| p.redraw_held())
     }
 
     /// Palette and flatten-band ownership must observe the same pending

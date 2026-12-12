@@ -193,6 +193,7 @@ impl Player {
                         break;
                     }
                     self.g.key(9);
+                    self.tick(1);
                 }
                 // The menu's own table takes 101h, handed to the runtime
                 // past the pointer library's hook.

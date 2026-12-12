@@ -135,6 +135,15 @@ impl PanelColors {
         self.refresh = 0;
     }
 
+    /// The hold zeroes the painter's enable word and the painter tests it
+    /// first, so nothing of the normal panel is painted while any redraw
+    /// owner remains: Bi-Fi 2 `0x07B57`, `0x075CB`–`0x075D4`; Dunkle
+    /// Schatten `0x0CA3B`, `0x0C4B3`–`0x0C4BC`; Captain Zins `0x07EF8`,
+    /// `0x07970`–`0x07979`.
+    pub(crate) fn redraw_held(&self) -> bool {
+        self.held != 0
+    }
+
     /// `0x0CA49`: release is deferred by three panel refresh calls.
     pub(crate) fn release(&mut self, mask: u16) {
         self.frozen &= !mask;

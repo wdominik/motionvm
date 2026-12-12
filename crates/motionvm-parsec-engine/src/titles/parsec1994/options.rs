@@ -182,8 +182,7 @@ pub(crate) struct Options {
     old_mode: u16,
     /// The dissolve's draws taken so far.
     drawn: u32,
-    /// Events not yet taken, one a pass.
-    queue: Vec<Input>,
+    /// Which caller resumes after the menu closes.
     pub opened: Opened,
     /// The strip's colors and the DAC as the menu found them, for a host's
     /// jump to put back.
@@ -418,7 +417,6 @@ impl Adventure {
             hover: 0,
             old_mode: self.cursor.as_ref().map_or(1, |c| c.mode),
             drawn: 0,
-            queue: Vec::new(),
             opened,
             before,
             closed: false,
@@ -429,10 +427,13 @@ impl Adventure {
         self.options = Some(o);
     }
 
-    /// An event for the menu's next pass.
-    pub(crate) fn options_input(&mut self, input: Input) {
-        if let Some(o) = &mut self.options {
-            o.queue.push(input);
+    /// DS1 `0x12110`/`0x11CD6`: one event per menu/confirmation loop.
+    fn option_input_poll(&mut self) -> Option<Input> {
+        self.input_poll();
+        match self.input_event.take() {
+            Some(super::title::Event::Button(_)) => Some(Input::Click),
+            Some(super::title::Event::Key(code)) => Some(Input::Key(code)),
+            None => None,
         }
     }
 
@@ -499,7 +500,7 @@ impl Adventure {
         self.pointer_mode(2);
         self.mouse_divisors_05dc(&self.omap().save);
         // 0x12106: `179Eh:071Dh`, the keys typed so far are gone.
-        o.queue.retain(|i| *i == Input::Click);
+        self.key_flush();
         o.phase = Phase::Menu;
     }
 
@@ -525,7 +526,7 @@ impl Adventure {
 
     /// One pass of the menu's loop (`0x1210B`–`0x125D4`).
     fn option_pass(&mut self, o: &mut Options) {
-        self.pointer_poll();
+        let input = self.option_input_poll();
         let rows = self.option_rows();
         let hover = self.option_hover(&rows);
         if hover != o.hover {
@@ -543,11 +544,7 @@ impl Adventure {
                 self.option_line(&mut o.surface, &text, r.y, self.option_ink(|i| i.hover));
             }
         }
-        let input = if o.queue.is_empty() {
-            None
-        } else {
-            Some(o.queue.remove(0))
-        };
+
         let h = i32::from(self.font.line_height);
         // `di`: the row to step on, 0 for none.
         let mut step = 0u16;
@@ -713,7 +710,7 @@ impl Adventure {
 
     /// One pass of the confirmation's loop (`0x11CD1`–`0x11E0D`).
     fn confirm_pass(&mut self, o: &mut Options, mut c: Confirm) {
-        self.pointer_poll();
+        let input = self.option_input_poll();
         let table = self.omap().confirms[c.ask.index()];
         let texts = self.confirm_texts(table);
         let (x, y) = self.mouse;
@@ -757,11 +754,7 @@ impl Adventure {
             );
             o.screen = o.surface.clone();
         }
-        let input = if o.queue.is_empty() {
-            None
-        } else {
-            Some(o.queue.remove(0))
-        };
+
         let mut done = None;
         match input {
             // 0x11DD4: a click answers with the box hovered; only the two
@@ -853,7 +846,7 @@ impl Adventure {
                 }
             }
         }
-        self.pointer_poll();
+        self.input_poll();
         self.gray_ramp();
         self.panel_release(2);
         self.pointer_mode(o.old_mode);

@@ -148,7 +148,7 @@ exercise.
 | [Sprites](motion16/formats/sprites.md) | Raw 8-bit graphics without a palette of their own |
 | [Fonts](motion16/formats/fonts.md) | Raw bitmap fonts and the font reference table |
 | [Text tables](motion16/formats/text-tables.md) | String tables with relative offsets |
-| [Blocks](motion16/formats/blocks.md) | PSM 2 songs, animation catalogs, per-location tables |
+| [Blocks](motion16/formats/blocks.md) | PSM 2 songs, dialogue fields, per-location tables |
 | [PSM 2 music](motion16/formats/psm-music.md) | The music modules and the `MUSADL.DRV` driver that plays them |
 | [Script modules](motion16/formats/script-modules.md) | Compiled Forth modules with 16-bit cells and global word ids |
 | [Execution model](motion16/vm/execution-model.md) | Interpreter, stacks, the flat address space, the word table |

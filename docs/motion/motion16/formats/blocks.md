@@ -6,7 +6,7 @@
 
 A BLK item is untyped binary data: the engine hands it to the script with
 `GET` or plays it with `STARTTUNE`, and what it means is decided by who asks
-for it. The 130 occupied blocks of Die Enviro-Kids greifen ein fall into four
+for it. The 130 occupied blocks of Die Enviro-Kids greifen ein fall into three
 families, told apart by
 id range and by what the scripts do with them.
 
@@ -24,16 +24,84 @@ when the sound configuration names an Ad Lib port. The module's sections,
 the driver's sequencer and its OPL back-end are read and rebuilt: see
 [PSM 2 music](psm-music.md).
 
-## Animation catalogs — ids 116, 125–129, 131–180
+## Dialogue fields
 
-Fifty-seven blocks of 110 to 1430 bytes, read and written with `GETANIM` /
-`PUTANIM`. Each opens with a `u16` (2, 3 or 4) and then names animation
-sequences: at a stride of 14 bytes the records read as `u16, char name[10],
-u16` with names `D1_1`, `D1_2`, `D1_3`, `D2_1`, `E0_1`, `E1_1`, `G_MISC`,
-`I_MISC`, `G_AUSW`, `G_PRALIN` — Dave and Evi walk cycles and the general and
-inventory sets. Block 116 is exactly `2 + 24 × 14` bytes; most others leave
-2 to 12 bytes over, so the 14-byte stride is the shape of the *first* records
-and not proven for the whole block. **The record layout is open.**
+These are headerless tables loaded with `GET` by module 614's `->DIAL` in
+Die Enviro-Kids greifen ein, Jeff Jet and Falsches Spiel mit Eddie M. The
+module-607 descriptor supplies the block id at +14, answer count A at +4,
+line count L at +6 and declared branch count at +8. The consumer resolves
+the descriptor through `_ORDER+BE` and the field through `_ORDER+C0`:
+
+| Player | Dialogue consumer | Table boundaries | Branch stride |
+|---|---|---|---|
+| `ENVIRO.EXE` | `0d34:0ed9` | `0d34:0f25–0f59` | `0d34:0fd0`: multiply by 26 |
+| `HPPLAY.EXE` | `0d03:0d3d` | `0d03:0d89–0dbd` | `0d03:0e34`: multiply by 26 |
+| `STERN.EXE` | `0cd3:0cdb` | `0cd3:0d27–0d5b` | `0cd3:0dd2`: multiply by 26 |
+
+Each boundary routine multiplies descriptor +4 by 14 and +6 by 8. The
+physical size is **14 × A + 8 × L + 26 × B**, with no two-byte prefix:
+
+| Region | Record layout |
+|---|---|
+| A answers, 14 bytes each | +0 node; +2 next-answer index; +4 name in ten-byte storage |
+| L lines, 8 bytes each | +0 text number; +2 text-table id; +4 next node; +6 flags, bit 0 selects the speaker |
+| B branches, 26 bytes each | +0 name[9]; +9 answer/word name[9]; +18 kind; +20 target; +22 auxiliary storage; +24 next node |
+
+| Game | Occupied blocks | Count | A / L / physical B | Total bytes |
+|---|---|---:|---|---:|
+| Die Enviro-Kids greifen ein | 116, 125–129, 131–180 | 56 | 601 / 2058 / 185 | 29 688 |
+| Jeff Jet | 125–182 | 58 | 3233 / 5159 / 206 | 91 890 |
+| Falsches Spiel mit Eddie M. | 101–108, 125–159 | 43 | 576 / 1795 / 211 | 27 910 |
+
+All lengths reconcile with the physical regions. Two qualifications matter:
+
+- Enviro block 174 is 328 bytes: A=6, L=24, **two** branches, although
+  `607:dial50` declares one at +8. The branches start at block +`0x114`;
+  line 17's next node at +`0xe0` is 2001 and names the second branch,
+  `DODIAL50`. The consumer indexes branches by node minus 2000, without
+  using descriptor +8 as a bound (`0d34:0fc8–0fdc`, `0d34:14c8` onward).
+  A reader must not truncate this field to the declared branch count.
+- Jeff Jet blocks 163, 165, 167 and 174 have no retained descriptor. Their
+  A/L/B partitions — 10/46/2, 10/25/7, 3/15/0 and 6/16/3 — are inferred
+  from named answer runs, consecutive text IDs in tables 63/65/67/74 and
+  the branch tails. The other 54 match their descriptors exactly. These
+  four remnants are included in the totals; no live loader is established.
+
+The first u16 belongs to the first answer, or to the first line when A=0.
+None of Jeff Jet's 58 field-leading words is `0xFFFF`; they are 1–9.
+`0xFFFF` at **answer +2** terminates the answer chain: `HPPLAY.EXE
+0d03:114c–1156` loads that link and `0d03:116a–1174` tests it. For example,
+Jeff Jet block 125 starts with node 2; its third answer's link at +`0x1e`
+is `FFFF`. Blocks 147–151 and 171 have `FFFF` already at the first
+answer's +2; their actual leading nodes are 1, 9, 2, 2, 1 and 5. A two-byte-prefix reading mistakes the link for a record's
+first word. A next **node** of `FFFF` instead ends the conversation
+(`0d03:0ecc–0f1f`, finish routine `0d03:0cff–0d3c`).
+
+Names such as `D1_1`, `G_MISC` and `I_MISC` identify dialogue answers, not
+walk cycles. `GETANIM` and `PUTANIM` handle saved display state in `.anm`
+files (`ENVIRO.EXE 08f4:0347` names `#F0R3i.anm`), independently of these
+BLK fields. The [game inventories](../../games/enviro/inventory.md#blocks)
+record the title-specific exceptions.
+
+Victor Loomes has **no corresponding BLK range**: its occupied blocks are
+music and location/transit tables. Its dialogue is in the scripts;
+`608:SET_ANSWER` indexes six-byte records with `1- 6 * _ANSWER @+`, reads
+text/table/next at +0/+2/+4 and calls `SDTXT`/`SDBL` (`LL.EXE 0104:182b`,
+`0104:1d1c`). The later 14/8/26-byte layout must not be assigned to it.
+
+## Hilfe für Amajambere — dialogue fields, ids 125–212
+
+This game's 70 blocks in the range are **dialogue field tables**, loaded by
+module 614's `->DIAL` with `GET`, not by GETANIM. Module 607's dialogue
+records supply the block id at +14 and counts at +4/+6/+8. The original
+locates the line table after `14 × answer_count` bytes and the branch table
+after another `8 × line_count` (`BMZ.EXE 0d31:0d8b–0dbd`); branch records
+are 26 bytes (`0d31:0e3e`). There is no two-byte prefix. The first word is
+the first answer's node, or the first line's text id in the two blocks with
+zero answers. All 70 lengths reconcile exactly with these three regions;
+the [per-block inventory](../../games/hfa/inventory.md#dialogue-field-tables)
+records their consumers, counts and unused remnants. The sibling layouts
+are established independently from their players above.
 
 ## Per-location tables — ids 200+N, 400+N, 600+N, 800+N
 
@@ -72,13 +140,14 @@ meaning is in the scripts and not in `ENVIRO.EXE`.
 
 Block 1 sits in the music range; there is no block 0 and nothing between 12
 and 115, 181 and 200, or above 817 beyond the per-location ranges. Every
-occupied block belongs to one of the four families above.
+occupied block belongs to one of the three families above.
 
 ## Open questions
 
-- The animation-catalog record layout and what `GETANIM`/`PUTANIM` keep of
-  it across a save. Its first field is `0xFFFF` in several of Jeff Jet's
-  catalogs 125–182 where Die Enviro-Kids greifen ein's hold small integers.
+- Why Enviro block 174's descriptor declares one branch while its field and
+  consumer use two, and why Jeff Jet retains four fields without descriptors.
+  The layouts and runtime indexing are established; their authoring history
+  is not. See the [open-question ledger](../../open-questions.md#motion-16-bit).
 - The route links, the extended-route fields and the click `kind`; what `DR`, `DX`/`DY`, `EXIT` and `ORDER` of an item record select.
 
 ## See also

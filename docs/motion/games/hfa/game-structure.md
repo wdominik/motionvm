@@ -126,20 +126,42 @@ resident modules into `701.FRZ`, over the five slots 701 to 705. The pages that
 drive them are module 650's, reached from the menu at `_INVMODE` 3 (load) and 4
 (save).
 
+## Location 7
+
+Location 7 has no shipped item table: block 307 has zero occupancy and no
+bytes. Its scene, macro and click modules and its palette and sprites remain,
+but the shipped map has no exit to it. Block 311's nonzero exit fields are
+1, 3, 10 and 5 (DATA.-1- `0x28c30`, `0x28c50`, `0x28c70`, `0x28c90`);
+module 311 only adds the return exit from LASTLOC. The `7 NEXTLOC !` branch
+in module 111 (DATA.-1- `0x38a8e`) therefore has no normal-play input, even
+though its day and seed-state conditions can pass. Neither another item's
+exit nor another literal NEXTLOC store supplies a first entry to 7.
+
+The normal container loader is a callback installed at `BMZ.EXE`
+`008c:0304–0312`. Zero occupancy falls back to a loose file; the attempt to
+open `307.blk` at `008c:0c61` enters a retrying error helper. DOS error 2
+(file not found) becomes DS:8290=1 (`148a:05c1–05c4`, `05b9`), then calls
+the disk-error callback installed at `008c:0214–0222`. That callback shows
+“Disketten-Fehler. Falsche Disk im Laufwerk?” / “Weiter”, returns 2
+(`008c:0d3f`, `0ddb`), and the open helper retries at `148a:009a–009d`.
+Forced startup in location 7 under DOSBox-X confirms the repeated dialog
+for mouse, Enter and Escape acknowledgement, with DS:8210 still zero and
+DS:1108 empty. The room macro is not reached, nor does the game exit to DOS.
+
+Only if the open helper returns failure does `008c:0c71–0c79` set error
+`0xC`; `GET`'s error-`0xE` branch at `12bb:0ea1` applies when no resource
+callback is installed. The shared reporter (`12bb:0ef2`) formats DS:1108
+and sets DS:8210; it does not print or wait for a key. The dispatch's flag
+check at `12bb:179c` explains that downstream abort, but it does not describe
+the naturally retrying open. Neither path establishes a completed room
+with stale items. motionvm's named refusal is a deliberate
+[departure](../../departures.md).
+
 ## Open questions
 
-- **Location 7 ships no item table.** Block 307 is absent — the occupancy word
-  and the offsets agree it was never written — while `INCLLOC` loads block
-  300+N unconditionally. The room is reachable in play: location 11 sets
-  `7 NEXTLOC !` on one of its branches. The original engine does not recover
-  either — `GET` (`BMZ.EXE` `12bb:0e91`) tests the resolved block for null and,
-  finding none, calls its error reporter with code `0xE`, *Fehler diverser
-  Natur (FDN)*, and returns with `_LDITEM` unfilled, so the room would come up
-  with the previous location's items. motionvm refuses the location by name
-  instead. Whether the room was cut late or the table lost in mastering is
-  unread. ([departures](../../departures.md#the-16-bit-machine))
-- **What the 70 animation catalogs in blocks 125–212 hold** has not been
-  classified the way the sibling games' have.
+The surviving room-7 material and disabled map destination do not establish
+whether the room is cut or its table omitted during packaging. A different
+release or authoring source is needed to distinguish those histories.
 
 ## See also
 

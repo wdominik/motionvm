@@ -126,8 +126,30 @@ impl Adventure {
                 }
             }
         }
-        crate::draw::blit_masked(&mut fb, &self.panel, 0, self.strip_row, Some(0));
-        self.draw_items(&mut fb);
+        if self.panel_redraw_held() && !self.menu.up && self.notice.is_none() {
+            // The painter's gate (BF `0x075CB`, DS1 `0x0C4B3`, CZ
+            // `0x07970`) leaves the whole normal panel as last painted,
+            // the status line and darkened indices with it.
+            for y in self.profile.status_row..200 {
+                for x in 0..320 {
+                    if let Some(pixel) = self.retained_panel.get(x, y) {
+                        fb.set(x, y, pixel);
+                    }
+                }
+            }
+        } else {
+            self.paint_panel(&mut fb);
+        }
+        self.paint_menu(&mut fb, &self.font);
+        self.paint_tasks(&mut fb);
+        fb
+    }
+
+    /// The normal panel without task captions or the pointer. Choice menus
+    /// have their own painter and bypass the normal redraw hold.
+    pub(super) fn paint_panel(&self, fb: &mut Framebuffer) {
+        crate::draw::blit_masked(fb, &self.panel, 0, self.strip_row, Some(0));
+        self.draw_items(fb);
         // `0x0DB8B` freezes the panel; `0x0E6E4` draws the menu over a
         // fresh strip (`0x0C909`). Status composition/flattening must not
         // run over its first line at y=132.
@@ -137,7 +159,7 @@ impl Adventure {
             let text = motionvm_parsec_formats::to_cp437(notice);
             let width = i32::from(self.font.measure(&text));
             crate::draw::text::line(
-                &mut fb,
+                fb,
                 &self.font,
                 &text,
                 (320 - width) / 2,
@@ -147,14 +169,14 @@ impl Adventure {
         } else if !self.menu.up {
             // The status band: twelve rows from the build's row, the line
             // as it was last set, in the inks its controls choose.
-            self.draw_status(&mut fb);
+            self.draw_status(fb);
             // `0C3Fh:005Ch`: while any part of the band is held dark, the
             // whole band is flattened after the line is set (`0x0C8A1`,
             // `0724h:0221h(0, 80h, 140h, 0Ch)`; Captain Zins's `0x07D5E`
             // from 82h; Bi-Fi 2's `0x07991`, 48h rows).
             if self.status_dim != 0 {
                 Caption::flatten_rect(
-                    &mut fb,
+                    fb,
                     0,
                     self.profile.status_row,
                     320,
@@ -173,11 +195,8 @@ impl Adventure {
                     fb.set(x, y, 0);
                 }
             }
-            Caption::flatten_rect(&mut fb, 0, band.row, 320, band.dark, self.flatten);
+            Caption::flatten_rect(fb, 0, band.row, 320, band.dark, self.flatten);
         }
-        self.paint_menu(&mut fb, &self.font);
-        self.paint_tasks(&mut fb);
-        fb
     }
 
     /// `0x0C730`: the held status line painted, centered as

@@ -721,9 +721,9 @@ impl Api for Adventure {
                 room.seg
             }
         } else if addr == m.input_event {
-            // There is no event record: input reaches the runtime as host
-            // events, and the poll leaves nothing here for the logic.
-            0
+            self.input_event.map_or(0, super::title::Event::word)
+        } else if addr == m.input_event.wrapping_add(4) {
+            self.input_key
         } else if let Some(i) = self.script_word(addr) {
             self.script.word(i)
         } else if let Some(high) = self.callback_word(addr) {
@@ -782,10 +782,11 @@ impl Api for Adventure {
             } else {
                 self.callback.off = v;
             }
-        } else if addr == m.input_event
-            || addr == m.room_header
-            || addr == m.room_header.wrapping_add(2)
-        {
+        } else if addr == m.input_event {
+            if v == 0 {
+                self.input_event = None;
+            }
+        } else if addr == m.room_header || addr == m.room_header.wrapping_add(2) {
         } else if addr == m.gate || addr == m.gate.wrapping_add(2) {
             // The two words name the far routine; the engine knows two.
             let [lo, hi] = v.to_le_bytes();
@@ -864,10 +865,7 @@ impl Api for Adventure {
     }
 
     fn input_poll(&mut self) {
-        // A press reaches the runtime latched, at the start of the frame
-        // after it (`crate::mouse`); the poll's own work on the pointer is
-        // the timeout's reload.
-        self.pointer_poll();
+        self.poll_input();
     }
     fn pointer_hide(&mut self) {
         self.pointer_off();
@@ -879,12 +877,7 @@ impl Api for Adventure {
         self.pointer_on();
     }
     fn key_flush(&mut self) {
-        // `179Eh:0533h` empties the library's ring at `cs:450h`. Host keys
-        // wait in the BIOS's type-ahead buffer in front of the library
-        // (`crate::keys`) and reach it one a frame, so the library keeps no
-        // ring here and there is nothing of its own to empty; whether the
-        // original's flush reaches past its ring into the BIOS's is not
-        // read.
+        self.keys.clear();
     }
 
     fn scene_play(&mut self, n: i16) -> u16 {
@@ -1620,6 +1613,7 @@ impl Adventure {
             m.second,
             m.second_class,
             m.input_event,
+            m.input_event.wrapping_add(4),
             m.gate,
             m.gate.wrapping_add(2),
             m.room_header,
@@ -1691,9 +1685,15 @@ impl Adventure {
             num::byte(self.items.len())
         } else if addr == scroll {
             num::byte(self.scroll)
-        } else if addr == count.wrapping_add(2) {
+        // Bi-Fi 2 has no range bytes: [1664h] is already item 0
+        // (`0x0764B`), and the save copies it from [1662h] (`0x0F341`).
+        } else if !matches!(self.profile.strip, super::profile::StripRange::Unranged)
+            && addr == count.wrapping_add(2)
+        {
             num::byte(self.inv_lo)
-        } else if addr == count.wrapping_add(3) {
+        } else if !matches!(self.profile.strip, super::profile::StripRange::Unranged)
+            && addr == count.wrapping_add(3)
+        {
             num::byte(self.inv_hi)
         } else if let Some(&id) = addr
             .checked_sub(list)
@@ -1726,8 +1726,11 @@ impl Adventure {
             let (lo, hi) = (count.wrapping_add(2), count.wrapping_add(3));
             self.ds[usize::from(count)] = num::byte(self.items.len());
             self.ds[usize::from(scroll)] = num::byte(self.scroll);
-            self.ds[usize::from(lo)] = num::byte(self.inv_lo);
-            self.ds[usize::from(hi)] = num::byte(self.inv_hi);
+            let ranged = !matches!(self.profile.strip, super::profile::StripRange::Unranged);
+            if ranged {
+                self.ds[usize::from(lo)] = num::byte(self.inv_lo);
+                self.ds[usize::from(hi)] = num::byte(self.inv_hi);
+            }
             for (i, &id) in self.items.iter().enumerate() {
                 self.ds[usize::from(list) + i] = id;
             }
@@ -1736,8 +1739,13 @@ impl Adventure {
             let at = usize::from(list);
             self.items = self.ds[at..at + n].to_vec();
             self.scroll = usize::from(self.ds[usize::from(scroll)]);
-            self.inv_lo = usize::from(self.ds[usize::from(lo)]);
-            self.inv_hi = usize::from(self.ds[usize::from(hi)]);
+            if ranged {
+                self.inv_lo = usize::from(self.ds[usize::from(lo)]);
+                self.inv_hi = usize::from(self.ds[usize::from(hi)]);
+            } else {
+                self.inv_lo = 0;
+                self.inv_hi = self.items.len();
+            }
             return;
         }
         self.ds[usize::from(addr)] = v;

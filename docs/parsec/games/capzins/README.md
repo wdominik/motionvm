@@ -15,12 +15,16 @@ least.
 
 The title program's credits (`XP00.EXE`, image offset `0xFC05` onward)
 open with *Die Dresdner Bank präsentiert* and list the developers by name,
-in alphabetical order, with no studio: among them *Norbert Schmidt —
+in alphabetical order, and name no studio: among them *Norbert Schmidt —
 Programmierung, Konzeptumsetzung, Soundprogrammierung*, *Jochen Hess —
 Musik, Dialogregie, Zusätzliche Programmierung*, *Michael Bohne —
 Spielidee* and *Thomas Scholl — Konzept, Projektleitung*, and the music
 system, *PSM 2.00 Soundsystem · Copyright (C) 1988-1994 · Norbert Schmidt
-& Jochen Heß*.
+& Jochen Heß*. The studios are in the pictures before them: the title
+program shows the Dresdner Bank's logo, then *The Art Department*'s and
+*freelance development*'s. Dunkle Schatten, which credits *The Art
+Department WA GmbH* with its *Realisierung*, shows the same *freelance*
+logo ([boot](../../engine/boot.md)).
 
 The rooms are slots of `RESOURCE/CZROOM.DAT`, the FGROUP container
 Dunkle Schatten's `DSROOM.DAT` is. The location table at `1EBBh:0000h`

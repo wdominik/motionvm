@@ -119,8 +119,10 @@ refused ([departures](../../departures.md)).
 
 ## Open questions
 
-- What the first field of the animation catalogs 125–182 means. It is `0xFFFF`
-  in several of them where Die Enviro-Kids greifen ein's catalogs hold small integers.
+- Why dialogue fields 163, 165, 167 and 174 retain no descriptors or named
+  loader calls. Their record partitions are established, but their authoring
+  history needs another release or project files
+  ([ledger](../../open-questions.md#motion-16-bit)).
 - Whether anything in the game reaches the two font-reference entries that
   point past its fonts. Nothing in the shipped strings does.
 
