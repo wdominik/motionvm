@@ -6,6 +6,18 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.17.1] - 2026-12-12
+
+### Changed
+
+- **Dependencies are updated** within their semver ranges. Two of the
+  locked versions, `owned_ttf_parser` 0.25.1 and `pin-project-lite` 0.2.18,
+  had been yanked, and `cargo deny` refused them. `polling` stays at 3.11:
+  3.12 brings a second `windows-link` beside the one winit already
+  duplicates. `rfd` stays at 0.17, as 0.18 needs Rust 1.92 and nothing it
+  adds is used here; winit stays at 0.30, as the only newer release is a
+  pre-release.
+
 ## [0.17.0] - 2026-12-12
 
 **The PARSEC games take keys the way their programs do, Bi-Fi 2 keeps its
@@ -2067,7 +2079,8 @@ behaves as the engine did. See `docs/verification.md`.
   passed. CI runs formatting, lints, tests and documentation on Linux, macOS
   and Windows.
 
-[Unreleased]: https://github.com/wdominik/motionvm/compare/v0.17.0...HEAD
+[Unreleased]: https://github.com/wdominik/motionvm/compare/v0.17.1...HEAD
+[0.17.1]: https://github.com/wdominik/motionvm/releases/tag/v0.17.1
 [0.17.0]: https://github.com/wdominik/motionvm/releases/tag/v0.17.0
 [0.16.0]: https://github.com/wdominik/motionvm/releases/tag/v0.16.0
 [0.15.0]: https://github.com/wdominik/motionvm/releases/tag/v0.15.0
