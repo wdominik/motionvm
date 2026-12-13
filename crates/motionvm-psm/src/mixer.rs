@@ -1068,8 +1068,18 @@ mod tests {
         // The fraction carries at outputs 0, 16 and 33: 40 bytes in 37
         // outputs.
         assert_eq!(played.len(), 37);
-        assert!(played.windows(2).all(|w| matches!(w[1] - w[0], 1 | 2)));
-        assert_eq!(played.windows(2).filter(|w| w[1] - w[0] == 2).count(), 3);
+        assert!(
+            played
+                .array_windows::<2>()
+                .all(|w| matches!(w[1] - w[0], 1 | 2))
+        );
+        assert_eq!(
+            played
+                .array_windows::<2>()
+                .filter(|w| w[1] - w[0] == 2)
+                .count(),
+            3
+        );
     }
 
     /// The clip: past `0x7f` above the mid-point is `0xff`, below it `0x00`,

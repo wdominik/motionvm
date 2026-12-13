@@ -2648,7 +2648,7 @@ fn three_palette_banks_go_over_the_locations_own() {
 fn a_tick_is_a_hundred_and_twentieth_of_a_second() {
     let g = ds1!();
     assert_eq!(
-        crate::titles::Runtime::frame_duration(&g),
+        crate::titles::Runtime::frame_duration(&g).truncated(),
         Duration::from_nanos(8_332_341)
     );
 }
@@ -5177,13 +5177,13 @@ fn play_begins_in_the_title_program() {
     let Some(mut g) = title_menu(None) else {
         return;
     };
-    assert_eq!(g.frame_duration().as_nanos(), 14_268_123);
+    assert_eq!(g.frame_duration().truncated().as_nanos(), 14_268_123);
     assert!(!g.game.inner.options_up(), "XP01 has not started");
     choose(&mut g, 0);
     through_xp00(&mut g);
     assert!(g.xp00.program.is_none());
     assert_eq!(
-        g.frame_duration(),
+        g.frame_duration().truncated(),
         Duration::from_nanos(parsec1994::Clock::tick_nanos())
     );
     assert!(g.game.inner.options_up(), "XP01's start opens the options");

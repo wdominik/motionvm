@@ -4,15 +4,17 @@
 //! The engine drives a game through its own [`Runtime`], shaped method for
 //! method like the contract's [`Playable`]; the contract is not the
 //! family's, so the one cannot simply be the other, and this crate is where
-//! they meet. Every method of the face below forwards. A window holds a
-//! roster of families and nothing else, and this family is one line of it:
-//! [`PARSEC`].
+//! they meet. The front door owns synthesis and subdivides native waits. A
+//! window holds a roster of families and nothing else, and this family is one
+//! line of it: [`PARSEC`].
 //!
 //! Sound: the engine leaves its driver calls as bytes over its own
-//! `MusicSink`, and never learns the codec; [`Playable::open_music`] pairs
+//! `MusicSink`, and never learns the codec; [`Playable::start`] pairs
 //! it here with `motionvm_psm`'s player of the game's own `MUSADL.DRV` and
 //! its `DMABLAST.DRV` — both handed over by the engine as bytes.
 
+#[cfg(test)]
+mod audio_tests;
 mod music;
 
 use std::path::Path;
@@ -20,7 +22,7 @@ use std::path::Path;
 use motionvm_parsec_engine::{Game, Runtime, Title};
 use motionvm_parsec_formats::detect;
 use motionvm_playable::{
-    AudioSource, Button, Diagnostic, Family, Frame, GameCard, KeyPress, LocationRequest,
+    Button, Diagnostic, Family, Frame, GameCard, KeyPress, LocationRequest, PcmClock, PcmSink,
     PixelAspect, Playable, Result, Size,
 };
 
@@ -64,15 +66,31 @@ impl Family for Parsec {
 /// program through `Game::skip_title`, say, before it drives the game the
 /// way a window does.
 pub fn playable(game: Box<dyn Runtime>) -> Box<dyn Playable> {
-    Box::new(Front { game })
+    Box::new(Front {
+        game,
+        audio: None,
+        clock: PcmClock::new(Default::default()),
+        audio_error: None,
+    })
 }
 
 /// The front door's own face of the contract: one opened game, driven
-/// through the engine's [`Runtime`]. Every method forwards; the reason it
-/// has to is the orphan rule, and this is the crate it lands in.
+/// through the engine's [`Runtime`]. Input and pictures forward; the reason
+/// they have to is the orphan rule, and this is the crate it lands in. A step
+/// does more: it renders the music for the wait the game asked for, then lets
+/// the game take its next native step once that wait is over.
 struct Front {
     /// The opened game.
     game: Box<dyn Runtime>,
+    /// The music player, rendered on the game's own thread so that every
+    /// sample is made whether or not a device is listening. `None` when the
+    /// drivers would not open — see `audio_error`.
+    audio: Option<Box<dyn music::Renderer>>,
+    /// Splits the game's waits into the sample counts rendered for them.
+    clock: PcmClock,
+    /// Why the music would not open, reported with the diagnostics: the game
+    /// is playable without it.
+    audio_error: Option<String>,
 }
 
 impl Playable for Front {
@@ -92,12 +110,43 @@ impl Playable for Front {
         self.game.seed(seed);
     }
 
-    fn start(&mut self) -> Result<()> {
+    fn start(
+        &mut self,
+        config: &motionvm_playable::StartConfig,
+        _pcm: &mut dyn PcmSink,
+    ) -> Result<()> {
+        config.validate(self.launch_switches())?;
+        self.clock = PcmClock::new(config.audio);
+        match (|| {
+            let driver = self.game.music_driver()?;
+            let dac = self.game.dac_driver()?;
+            music::open_music(&driver, dac, config.audio.render_rate.get())
+        })() {
+            Ok((renderer, sink)) => {
+                self.audio = Some(renderer);
+                self.game.set_music(sink);
+            }
+            Err(e) => self.audio_error = Some(e.to_string()),
+        }
         Ok(self.game.start()?)
     }
 
-    fn step(&mut self) -> Result<()> {
-        Ok(self.game.step()?)
+    fn step(&mut self, pcm: &mut dyn PcmSink) -> Result<()> {
+        let Self {
+            game, audio, clock, ..
+        } = self;
+        clock.advance(
+            pcm,
+            |out| {
+                if let Some(audio) = audio {
+                    audio.fill(out.as_flattened_mut());
+                }
+            },
+            || {
+                game.step()?;
+                Ok(game.frame_duration())
+            },
+        )
     }
 
     fn pointer(&mut self, x: i32, y: i32) {
@@ -120,20 +169,8 @@ impl Playable for Front {
         self.game.frame()
     }
 
-    fn frame_duration(&self) -> Option<std::time::Duration> {
-        self.game.frame_duration()
-    }
-
-    /// The game's drivers, from its own files, and the sink on the game —
-    /// before `start`, because the title program's first song comes before
-    /// any input. A copy whose library or drivers will not read
-    /// answers why sound is off.
-    fn open_music(&mut self, rate: u32) -> Result<Option<Box<dyn AudioSource>>> {
-        let driver = self.game.music_driver()?;
-        let dac = self.game.dac_driver()?;
-        let (source, sink) = music::open_music(&driver, dac, rate)?;
-        self.game.set_music(sink);
-        Ok(Some(source))
+    fn frame_duration(&self) -> Option<motionvm_playable::ExactDuration> {
+        self.clock.frame_duration()
     }
 
     fn set_saves(&mut self, dir: &Path) -> Result<()> {
@@ -145,7 +182,14 @@ impl Playable for Front {
     }
 
     fn diagnostics(&self) -> Vec<Diagnostic> {
-        self.game.diagnostics()
+        let mut notes = self.game.diagnostics();
+        if let Some(error) = &self.audio_error {
+            notes.push(Diagnostic {
+                subject: "sound is off",
+                detail: error.clone(),
+            });
+        }
+        notes
     }
 
     fn finished(&self) -> bool {
@@ -236,11 +280,12 @@ mod tests {
                 height: 6
             }
         );
-        game.start().expect("start");
+        game.start(&motionvm_playable::StartConfig::default(), &mut ())
+            .expect("start");
         game.request_location(LocationRequest::at(2))
             .expect("the Zimmer");
         assert_eq!(game.start_location(), Some(2));
-        game.step().expect("a step");
+        game.step(&mut ()).expect("a step");
         assert!(!game.finished());
         let size = game.display_size();
         let shown = game.frame();
@@ -259,11 +304,12 @@ mod tests {
             return;
         };
         let mut game = PARSEC.open(&dir).expect("open");
-        game.start().expect("start");
+        game.start(&motionvm_playable::StartConfig::default(), &mut ())
+            .expect("start");
         game.request_location(LocationRequest::at(1))
             .expect("the Wohnung");
         assert_eq!(game.start_location(), Some(1));
-        game.step().expect("a step");
+        game.step(&mut ()).expect("a step");
         assert!(!game.finished());
         let size = game.display_size();
         let shown = game.frame();

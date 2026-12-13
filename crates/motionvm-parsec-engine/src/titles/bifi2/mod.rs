@@ -1484,7 +1484,7 @@ mod tests {
             }
         }
         assert!(steps.len() > 10, "{steps:?}");
-        let gaps: Vec<i32> = steps.windows(2).map(|w| w[1] - w[0]).collect();
+        let gaps: Vec<i32> = steps.array_windows::<2>().map(|w| w[1] - w[0]).collect();
         assert_eq!(gaps.iter().min(), Some(&4), "{steps:?}");
         assert!(gaps.iter().all(|&d| d % 4 == 0), "{steps:?}");
         assert!(pos(&g) > start);

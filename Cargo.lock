@@ -561,6 +561,58 @@ dependencies = [
 ]
 
 [[package]]
+name = "jiff"
+version = "1.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9d5393684dfd5427b4d4082e58d89fcbf1d7ed781ccb099fa4abd2274a77c2ec"
+dependencies = [
+ "jiff-core",
+ "jiff-static",
+ "jiff-tzdb-platform",
+ "log",
+ "portable-atomic",
+ "portable-atomic-util",
+ "serde_core",
+ "windows-link",
+]
+
+[[package]]
+name = "jiff-core"
+version = "1.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b1f918f02a7e79250969f68b51dd20caaf737427f9d48d66067690338cbce62c"
+dependencies = [
+ "log",
+]
+
+[[package]]
+name = "jiff-static"
+version = "1.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b59343d353d716f83000dd6cb7aad197cdb44001e4ada78d71f93d4e57bb851b"
+dependencies = [
+ "jiff-core",
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
+
+[[package]]
+name = "jiff-tzdb"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "12e71a1b68a875a44a33bb7a1dd84392cb77145a3367a552a3cfe6a4f5cf3afc"
+
+[[package]]
+name = "jiff-tzdb-platform"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "dc65b284afcfa8f6cf189c7274c805505314a7ab975c60e1f548bff56525420e"
+dependencies = [
+ "jiff-tzdb",
+]
+
+[[package]]
 name = "jni"
 version = "0.22.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -713,10 +765,52 @@ dependencies = [
 ]
 
 [[package]]
+name = "motionvm-adgames"
+version = "0.18.0"
+dependencies = [
+ "motionvm-adgames-engine",
+ "motionvm-adgames-testutil",
+ "motionvm-playable",
+]
+
+[[package]]
+name = "motionvm-adgames-engine"
+version = "0.18.0"
+dependencies = [
+ "motionvm-adgames-formats",
+ "motionvm-adgames-testutil",
+ "motionvm-opl",
+]
+
+[[package]]
+name = "motionvm-adgames-formats"
+version = "0.18.0"
+dependencies = [
+ "motionvm-adgames-testutil",
+]
+
+[[package]]
+name = "motionvm-adgames-testutil"
+version = "0.18.0"
+
+[[package]]
+name = "motionvm-adgames-tools"
+version = "0.18.0"
+dependencies = [
+ "motionvm-adgames",
+ "motionvm-adgames-engine",
+ "motionvm-adgames-formats",
+ "motionvm-playable",
+ "motionvm-render",
+]
+
+[[package]]
 name = "motionvm-app"
-version = "0.17.1"
+version = "0.18.0"
 dependencies = [
  "cpal",
+ "jiff",
+ "motionvm-adgames",
  "motionvm-motion",
  "motionvm-parsec",
  "motionvm-playable",
@@ -727,7 +821,7 @@ dependencies = [
 
 [[package]]
 name = "motionvm-motion"
-version = "0.17.1"
+version = "0.18.0"
 dependencies = [
  "motionvm-motion-audio",
  "motionvm-motion-engine",
@@ -739,7 +833,7 @@ dependencies = [
 
 [[package]]
 name = "motionvm-motion-audio"
-version = "0.17.1"
+version = "0.18.0"
 dependencies = [
  "motionvm-motion-formats",
  "motionvm-motion-testutil",
@@ -749,7 +843,7 @@ dependencies = [
 
 [[package]]
 name = "motionvm-motion-engine"
-version = "0.17.1"
+version = "0.18.0"
 dependencies = [
  "motionvm-motion-formats",
  "motionvm-motion-forth",
@@ -760,7 +854,7 @@ dependencies = [
 
 [[package]]
 name = "motionvm-motion-formats"
-version = "0.17.1"
+version = "0.18.0"
 dependencies = [
  "motionvm-motion-testutil",
  "motionvm-psm",
@@ -768,7 +862,7 @@ dependencies = [
 
 [[package]]
 name = "motionvm-motion-forth"
-version = "0.17.1"
+version = "0.18.0"
 dependencies = [
  "motionvm-motion-formats",
  "motionvm-motion-testutil",
@@ -776,14 +870,14 @@ dependencies = [
 
 [[package]]
 name = "motionvm-motion-testutil"
-version = "0.17.1"
+version = "0.18.0"
 dependencies = [
  "motionvm-render",
 ]
 
 [[package]]
 name = "motionvm-motion-tools"
-version = "0.17.1"
+version = "0.18.0"
 dependencies = [
  "motionvm-motion-audio",
  "motionvm-motion-formats",
@@ -795,14 +889,14 @@ dependencies = [
 
 [[package]]
 name = "motionvm-opl"
-version = "0.17.1"
+version = "0.18.0"
 dependencies = [
  "nuked-opl3",
 ]
 
 [[package]]
 name = "motionvm-parsec"
-version = "0.17.1"
+version = "0.18.0"
 dependencies = [
  "motionvm-parsec-engine",
  "motionvm-parsec-formats",
@@ -813,7 +907,7 @@ dependencies = [
 
 [[package]]
 name = "motionvm-parsec-engine"
-version = "0.17.1"
+version = "0.18.0"
 dependencies = [
  "motionvm-parsec-formats",
  "motionvm-parsec-testutil",
@@ -823,18 +917,18 @@ dependencies = [
 
 [[package]]
 name = "motionvm-parsec-formats"
-version = "0.17.1"
+version = "0.18.0"
 dependencies = [
  "motionvm-parsec-testutil",
 ]
 
 [[package]]
 name = "motionvm-parsec-testutil"
-version = "0.17.1"
+version = "0.18.0"
 
 [[package]]
 name = "motionvm-parsec-tools"
-version = "0.17.1"
+version = "0.18.0"
 dependencies = [
  "motionvm-parsec-formats",
  "motionvm-psm",
@@ -843,25 +937,25 @@ dependencies = [
 
 [[package]]
 name = "motionvm-playable"
-version = "0.17.1"
+version = "0.18.0"
 dependencies = [
  "motionvm-render",
 ]
 
 [[package]]
 name = "motionvm-psm"
-version = "0.17.1"
+version = "0.18.0"
 dependencies = [
  "motionvm-opl",
 ]
 
 [[package]]
 name = "motionvm-render"
-version = "0.17.1"
+version = "0.18.0"
 
 [[package]]
 name = "motionvm-workspace-tests"
-version = "0.17.1"
+version = "0.18.0"
 
 [[package]]
 name = "ndk"
@@ -992,6 +1086,7 @@ dependencies = [
  "block2 0.6.2",
  "objc2 0.6.5",
  "objc2-foundation 0.3.2",
+ "objc2-uniform-type-identifiers 0.3.2",
 ]
 
 [[package]]
@@ -1248,7 +1343,7 @@ dependencies = [
  "objc2-link-presentation",
  "objc2-quartz-core 0.2.2",
  "objc2-symbols",
- "objc2-uniform-type-identifiers",
+ "objc2-uniform-type-identifiers 0.2.2",
  "objc2-user-notifications",
 ]
 
@@ -1261,6 +1356,16 @@ dependencies = [
  "block2 0.5.1",
  "objc2 0.5.3",
  "objc2-foundation 0.2.2",
+]
+
+[[package]]
+name = "objc2-uniform-type-identifiers"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7902ac02859fc1f7045f8b598c63f1ae0cc7efeaa06a9bc9f3d9a3c955974fa4"
+dependencies = [
+ "objc2 0.6.5",
+ "objc2-foundation 0.3.2",
 ]
 
 [[package]]
@@ -1361,9 +1466,24 @@ dependencies = [
 
 [[package]]
 name = "pollster"
-version = "0.4.0"
+version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2f3a9f18d041e6d0e102a0a46750538147e5e8992d3b4873aaafee2520b00ce3"
+checksum = "7e9b9cf600136f5b976fbc5727d58c26e1ecab8ee23088d44ef1c7af793550ab"
+
+[[package]]
+name = "portable-atomic"
+version = "1.15.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "05c8b63e8d9609db387f0324918f81d68fe27748f084ef092fb35954d0539a85"
+
+[[package]]
+name = "portable-atomic-util"
+version = "0.2.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "10ab3eb7f3becc3a1cbc4f2c6f20267996cfc1a6467a873763411b136a122715"
+dependencies = [
+ "portable-atomic",
+]
 
 [[package]]
 name = "proc-macro-crate"
@@ -1442,9 +1562,9 @@ dependencies = [
 
 [[package]]
 name = "rfd"
-version = "0.17.2"
+version = "0.18.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "20dafead71c16a34e1ff357ddefc8afc11e7d51d6d2b9fbd07eaa48e3e540220"
+checksum = "c4b9d4857b10297ffb0f64cae711e983a7aeaee561848d56d429d3858bd8ed93"
 dependencies = [
  "block2 0.6.2",
  "dispatch2",
@@ -1455,6 +1575,7 @@ dependencies = [
  "objc2-app-kit 0.3.2",
  "objc2-core-foundation",
  "objc2-foundation 0.3.2",
+ "objc2-uniform-type-identifiers 0.3.2",
  "percent-encoding",
  "pollster",
  "raw-window-handle",

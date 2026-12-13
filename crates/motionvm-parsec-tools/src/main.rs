@@ -322,7 +322,7 @@ fn extract_stills(res: &Path, out: &Path) -> Result<(), Box<dyn std::error::Erro
     let mut names: Vec<String> = std::fs::read_dir(res)?
         .flatten()
         .filter_map(|e| e.file_name().to_str().map(str::to_uppercase))
-        .filter(|n| n.starts_with("PANEL") && n.ends_with(".DAT"))
+        .filter(|n| n.starts_with("PANEL") && Path::new(n).extension().is_some_and(|e| e == "DAT"))
         .collect();
     names.sort();
     names.push("CMBMOU.DAT".to_owned());

@@ -1,28 +1,23 @@
-//! The family's music, joined up for a platform: a sink for the game, a
-//! source for the audio thread, and the channel between them.
+//! The family's music, joined up for the front door: a sink for the engine,
+//! a renderer for the front door's steps, and the channel between them.
 //!
 //! ```text
-//! game thread                            audio thread
-//!   Engine ─ MusicSink ──── mpsc ────▶  Player::fill
-//!            Song::parse here             nothing but arithmetic
+//!   Engine ─ MusicSink ──── mpsc ────▶  Renderer::fill
+//!            Song::parse here            commands applied, then synthesis
 //! ```
 //!
-//! The split is where it is on purpose. Parsing a song means reading, checking
-//! and allocating, and none of that belongs in an audio callback — so
-//! the sink does it on the game thread and sends the finished song
-//! across. What is left for the callback's side is a `try_recv` and the
-//! synthesis.
-//!
-//! (The old song is dropped on the audio thread when a new one replaces it.
-//! Handing it back over a second channel would avoid even that, but a location
-//! change happens every few minutes, and a returning channel is more machinery
-//! than the problem is worth.)
+//! Both ends live on the game's own thread, and the front door renders the
+//! samples each of the game's waits covers as it steps — see
+//! [`PcmClock::advance`](motionvm_playable::PcmClock::advance). The channel is
+//! what lets the engine own its sink and the front door own the player
+//! without either borrowing the other. Commands wait in the order the engine
+//! issued them, and a fill applies every one waiting before it renders, so a
+//! command is heard from the first sample after the step that gave it. No
+//! device is involved: a window only carries the finished PCM to one.
 //!
 //! Every game comes through here with the same shape and its generation's
 //! player: Dunkle Schatten 2's HMI songs through the rebuilt MIDI driver,
 //! the 16-bit games' PSM 2 tunes through the rebuilt `MUSADL.DRV` sequencer.
-//! The device itself is the platform's: it opens the output, learns the rate,
-//! and hands the rate in.
 
 use motionvm_motion_audio::m16::Cue;
 use motionvm_motion_audio::{Player, m16, m32};
@@ -32,12 +27,20 @@ use motionvm_motion_formats::m32::DriverArchive;
 use motionvm_motion_formats::m32::Wav;
 use motionvm_motion_formats::m32::bnk::Bank as InstrumentBank;
 use motionvm_motion_formats::m32::hmi::Song;
-use motionvm_playable::{AudioSource, Result};
+use motionvm_playable::Result;
 use motionvm_psm::{Plx, Sample};
 use std::path::Path;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
-/// What crosses from the game thread to the audio one. Boxed because a parsed
+/// The player as the front door sees it: whatever the generation, one call
+/// that brings it up to date and renders the next stretch.
+pub(crate) trait Renderer: Send {
+    /// Applies the commands waiting, then renders exactly `out.len() / 2`
+    /// stereo frames into `out`, interleaved.
+    fn fill(&mut self, out: &mut [i16]);
+}
+
+/// What crosses from the engine to the player. Boxed because a parsed
 /// song is far larger than the rest of the enum and the channel would carry
 /// that size on every message.
 enum Command<P: Player> {
@@ -49,7 +52,7 @@ enum Command<P: Player> {
     MusicVolume(u16),
 }
 
-/// The audio thread's side: drain the command channel, then render.
+/// The front door's player: drain the command channel, then render.
 ///
 /// Generic over the player, because that is the whole of the difference:
 /// what a song is, and which driver turns it into registers, are both the
@@ -59,7 +62,7 @@ struct Backend<P: Player> {
     rx: Receiver<Command<P>>,
 }
 
-impl<P: Player + Send + 'static> AudioSource for Backend<P>
+impl<P: Player + Send + 'static> Renderer for Backend<P>
 where
     P::Song: Send + 'static,
     P::Sample: Send + 'static,
@@ -83,7 +86,7 @@ where
 /// the channel.
 ///
 /// The parse happens here, on the game thread: reading, checking and
-/// allocating have no business in an audio callback.
+/// allocating are separate from rendering a known number of samples.
 struct Music {
     tx: Sender<Command<m32::Player>>,
     /// Tunes that would not decode, kept for [`MusicSink::diagnostics`].
@@ -213,8 +216,8 @@ impl MusicSink for PsmMusic {
     }
 }
 
-/// The music for the game in `dir`, at the device rate the platform learned:
-/// a source for its audio thread and a sink for the game, already joined.
+/// The music for the game in `dir`, rendered at `rate`: a renderer for the
+/// front door and a sink for the game, already joined.
 ///
 /// Which stack comes up is the opened game's answer: its generation names
 /// the format, and it is asked rather than detected from the directory a
@@ -229,7 +232,7 @@ pub(crate) fn open_music(
     dir: &Path,
     generation: titles::Generation,
     rate: u32,
-) -> Result<(Box<dyn AudioSource>, Box<dyn MusicSink>)> {
+) -> Result<(Box<dyn Renderer>, Box<dyn MusicSink>)> {
     // `find_ci` throughout: the files are looked up by name, and a copied
     // install is as likely to spell them in lower case as on the disc.
     let read = |name: &str| -> std::result::Result<Vec<u8>, String> {
@@ -273,6 +276,119 @@ pub(crate) fn open_music(
                     notes: Vec::new(),
                 }),
             ))
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use motionvm_playable::{AudioConfig, ExactDuration, PcmClock};
+    use std::num::{NonZeroU32, NonZeroU64};
+
+    /// Original game tunes over both music stacks, with explicit sample
+    /// boundaries: rendering each interval whole and rendering it in a front
+    /// door's quanta produce exactly the same samples, commands included.
+    #[test]
+    fn command_sample_plans_match_on_both_stacks() {
+        if let Some(dir) = motionvm_motion_testutil::gamedata_ds2() {
+            use motionvm_motion_formats::m32::{Kind, rsc::Bank};
+            let bank = Bank::open_dir(&dir).unwrap();
+            let tune = bank.item(Kind::Block, 25).unwrap().unwrap();
+            compare(&dir, titles::Generation::Motion32, tune, &wav());
+        } else {
+            eprintln!("skipping: no Dunkle Schatten 2 gamedata directory");
+        }
+        if let Some(dir) = motionvm_motion_testutil::gamedata_eddiem() {
+            use motionvm_motion_formats::m16::{Container, Segment};
+            let container = Container::open_dir(&dir).unwrap();
+            let tune = container.item(Segment::Blk, 24).unwrap().unwrap();
+            let sample = container.item(Segment::Blk, 13).unwrap().unwrap();
+            compare(&dir, titles::Generation::Motion16, tune, sample);
+        } else {
+            eprintln!("skipping: no Falsches Spiel mit Eddie M. gamedata directory");
+        }
+    }
+
+    /// Synthetic unsigned mono PCM; no game recording or fixture is stored.
+    fn wav() -> Vec<u8> {
+        let data: Vec<u8> = (0..4096).map(|n| u8::try_from(n % 256).unwrap()).collect();
+        let length = u32::try_from(data.len()).unwrap();
+        let mut bytes = b"RIFF".to_vec();
+        bytes.extend((36 + length).to_le_bytes());
+        bytes.extend(b"WAVEfmt ");
+        bytes.extend(16u32.to_le_bytes());
+        bytes.extend(1u16.to_le_bytes());
+        bytes.extend(1u16.to_le_bytes());
+        bytes.extend(8000u32.to_le_bytes());
+        bytes.extend(8000u32.to_le_bytes());
+        bytes.extend(1u16.to_le_bytes());
+        bytes.extend(8u16.to_le_bytes());
+        bytes.extend(b"data");
+        bytes.extend(length.to_le_bytes());
+        bytes.extend(data);
+        bytes
+    }
+
+    fn compare(dir: &Path, generation: titles::Generation, tune: &[u8], sample: &[u8]) {
+        let run = |quantum: Option<u32>, block: usize| {
+            let (mut source, mut sink) = open_music(dir, generation, 44100).unwrap();
+            let mut clock = PcmClock::new(AudioConfig {
+                quantum_frames: NonZeroU32::new(quantum.unwrap_or(441)).unwrap(),
+                ..AudioConfig::default()
+            });
+            let mut pcm = Vec::new();
+            for (event, frames) in [0u64, 123, 3100, 0, 2300, 700, 200, 2700, 2000]
+                .into_iter()
+                .enumerate()
+            {
+                match event {
+                    0 => sink.start(0, 25, true, tune),
+                    1 => sink.music_volume(0x4000),
+                    2 => sink.stop(0),
+                    3 => sink.cut(0),
+                    4 => match generation {
+                        titles::Generation::Motion16 => sink.sample(13, sample),
+                        titles::Generation::Motion32 => sink.start_sample(1, sample, 0x7fff, 2),
+                    },
+                    5 => sink.start(0, 25, true, tune),
+                    6 => sink.music_volume(0x7fff),
+                    7 => sink.stop_sample(1),
+                    _ => sink.cut(0),
+                }
+                if quantum.is_none() {
+                    let mut out = vec![0; usize::try_from(frames).unwrap() * 2];
+                    source.fill(&mut out);
+                    pcm.extend(out);
+                } else {
+                    clock
+                        .set_wait(Some(ExactDuration::new(
+                            frames,
+                            NonZeroU64::new(44100).unwrap(),
+                        )))
+                        .unwrap();
+                    loop {
+                        let (n, due) = clock.consume();
+                        let mut out = vec![0; n * 2];
+                        for part in out.chunks_mut(block * 2) {
+                            source.fill(part);
+                        }
+                        pcm.extend(out);
+                        if due {
+                            break;
+                        }
+                    }
+                }
+            }
+            assert!(sink.diagnostics().is_empty());
+            pcm
+        };
+        let reference = run(None, 1);
+        assert!(reference.iter().any(|&s| s != 0));
+        for quantum in [17, 441, 2048] {
+            for block in [1, 97, 1024] {
+                assert_eq!(reference, run(Some(quantum), block));
+            }
         }
     }
 }

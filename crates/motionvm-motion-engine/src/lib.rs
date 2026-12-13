@@ -9,7 +9,6 @@
 //! underflows.
 
 mod buffer16;
-mod calendar;
 mod clock;
 mod curtain;
 mod cycle16;
@@ -88,7 +87,7 @@ use std::collections::BTreeMap;
 use crate::words::Word;
 use motionvm_motion_formats::font::{Font, FontRefTable};
 use motionvm_motion_formats::{Binding, Generation};
-use motionvm_playable::Size;
+use motionvm_playable::{LocalDateTime, Size};
 use motionvm_render::Picture;
 // The machine's own `Error` and `Result` are *not* imported here, and this
 // crate's `Error` and `Result` — re-exported just above — are what the bare
@@ -146,8 +145,11 @@ pub struct Engine {
     /// The music sink, the handles it hands out, and whether a tune is
     /// playing. See [`Sound`].
     pub(crate) sound: Sound,
-    /// The date `GIVEDATE` answers once a suite has fixed one; `None` reads
-    /// the clock. See [`Engine::fix_date`].
+    /// Where the machine's civil clock starts: what the platform read before
+    /// startup, or the fixed headless anchor. See [`Engine::set_start_time`].
+    pub(crate) started: LocalDateTime,
+    /// A date `GIVEDATE` answers instead of the clock's, once a suite has
+    /// pinned one. See [`Engine::fix_date`].
     pub(crate) today: Option<(i32, i32, i32)>,
     /// The master counter — the original's ~1020 Hz tick behind the pointer
     /// at `0xe7f38` (R109) and `0xc3be0` (R78) — as it stands after the
@@ -611,22 +613,37 @@ impl Engine {
         self.sound.sink = Some(sink);
     }
 
-    /// Fixes the date `GIVEDATE` answers — day, month, year — in place of
-    /// the machine's own.
+    /// Sets the civil time the machine's clock starts at, before startup.
+    /// From there it runs on the game's own time, as DOS's did: a run that
+    /// passes midnight reads the next day.
+    pub fn set_start_time(&mut self, started: LocalDateTime) {
+        self.started = started;
+    }
+
+    /// Pins the date `GIVEDATE` answers — day, month, year — whatever the
+    /// clock reads.
     ///
     /// For a suite. The one game that reads the date turns it into the
-    /// current issue number of a weekly magazine, so a run on the clock
-    /// answers differently every Thursday. Nothing else in the engine reads a
-    /// clock, which is what makes a scene compose the same on two machines
-    /// and lets its digest be checked in; this keeps that true for the one
-    /// word that would break it.
+    /// current issue number of a weekly magazine, so a suite that wants a
+    /// particular issue pins its date rather than choosing an anchor and a
+    /// run length that land on it.
     pub fn fix_date(&mut self, day: i32, month: i32, year: i32) {
         self.today = Some((day, month, year));
     }
 
-    /// The date `GIVEDATE` pushes: the fixed one, or today's.
+    /// The date `GIVEDATE` pushes — day, month, year, the order DOS's
+    /// function 2Ah answers in: the pinned one, or the clock's, which is the
+    /// start anchor advanced by the master counter's time so far.
     pub(crate) fn today(&self) -> (i32, i32, i32) {
-        self.today.unwrap_or_else(calendar::today)
+        self.today.unwrap_or_else(|| {
+            let elapsed = self.profile.clock.duration(self.master_ticks);
+            let now = self.started.after(elapsed.truncated());
+            (
+                i32::from(now.day()),
+                i32::from(now.month()),
+                i32::from(now.year()),
+            )
+        })
     }
 
     /// Takes one press into the keyboard buffer, translated on the way in.
@@ -715,6 +732,7 @@ impl Engine {
             cursor_state: Cursor::unarmed(),
             persistence: Persistence::default(),
             sound: Sound::default(),
+            started: LocalDateTime::default(),
             today: None,
             master_ticks: 0,
             timers: clock::Timers::default(),

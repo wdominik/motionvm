@@ -1,0 +1,20 @@
+[package]
+name = "motionvm-adgames"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+description = "The adgames family's front door: Crazy Circus behind the contract"
+
+[dependencies]
+motionvm-adgames-engine.workspace = true
+motionvm-playable.workspace = true
+
+[dev-dependencies]
+motionvm-adgames-testutil.workspace = true
+
+[lints]
+workspace = true

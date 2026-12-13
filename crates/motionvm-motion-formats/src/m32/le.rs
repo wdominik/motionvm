@@ -627,7 +627,7 @@ pub fn fades_wait(img: &Image, words: &[KernelWord]) -> Result<bool> {
                 format!("handler {:#x} runs off the image", word.handler),
             )
         })?;
-        answers.push(bytes.windows(2).any(|w| w == [0xf7, 0x7d]));
+        answers.push(bytes.array_windows::<2>().any(|&w| w == [0xf7, 0x7d]));
     }
     match answers[..] {
         [true, true] => Ok(true),

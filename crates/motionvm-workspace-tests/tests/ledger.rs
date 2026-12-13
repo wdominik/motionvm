@@ -44,6 +44,7 @@ fn sources(dir: &Path) -> Vec<PathBuf> {
 const LEDGERS: &[(&str, &str)] = &[
     ("motionvm-motion", "docs/motion"),
     ("motionvm-parsec", "docs/parsec"),
+    ("motionvm-adgames", "docs/adgames"),
     ("motionvm-psm", "docs/psm"),
 ];
 

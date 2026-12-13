@@ -73,6 +73,10 @@ pub trait Driven: Send {
     /// [`Driven::start`]. A caller that never does gets the fixed seed the
     /// machine is built with, and with it the same run every time.
     fn seed(&mut self, seed: u64);
+    /// Sets the civil time the game's clock starts at, before
+    /// [`Driven::start`]; see
+    /// [`Engine::set_start_time`](crate::Engine::set_start_time).
+    fn set_start_time(&mut self, started: motionvm_playable::LocalDateTime);
     /// Begins the game and returns once it is parked in its own frame loop.
     fn start(&mut self) -> Result<()>;
     /// One step of the game — one round of the original's native loop.
@@ -108,7 +112,7 @@ pub trait Driven: Send {
     fn frame(&mut self) -> motionvm_render::Frame<'_>;
     /// How long the picture the last step left should stand, or `None` for
     /// no wait; see `Playable::frame_duration`.
-    fn frame_duration(&self) -> Option<std::time::Duration>;
+    fn frame_duration(&self) -> Option<motionvm_playable::ExactDuration>;
     /// Where the music goes — installed by the front door before
     /// [`Driven::start`], where the first song can already fire.
     fn set_music(&mut self, sink: Box<dyn MusicSink>);

@@ -17,7 +17,7 @@
 //! DOSBox-X runs 2.3 ms ahead of the PIT reading after 2.3 s, and exactly
 //! on the DSP's.
 //!
-//! The rebuild does the DAC's work at the device rate: every output frame
+//! The rebuild does the DAC's work at the output rate: every output frame
 //! advances the DSP clock by a second's worth of microseconds against the
 //! sample's period, the byte under the clock is held until the next is due
 //! — a zero-order hold, which is what a DAC fed by DMA is — and its value,

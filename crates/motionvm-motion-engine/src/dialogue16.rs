@@ -307,6 +307,10 @@ impl Engine {
         set_block(vm, order, g::MODE, mode)?;
         self.set_text(fetch(vm, line)?)?;
         self.set_text_table(fetch(vm, field(vm, line, 2))?)?;
+        // Measured and marked as it now reads, for the centering below and
+        // for whatever the "a line went up" word asks of it.
+        self.lay_out_current(vm.space());
+        self.touch_current();
         self.place_x(sx + 0xa0, Placement::Center)?;
         self.place_y(sy + 0x50, Placement::Center)?;
         self.set_level(0x73)?;
@@ -360,6 +364,11 @@ impl Engine {
             self.place_y(y, Placement::Edge)?;
             self.set_color(color)?;
             self.set_template(font)?;
+            // `GDHEIGHT` measures this answer's text, laid out as it now
+            // reads, so one of two lines pushes the next answer down by two;
+            // and it is marked as that, as `SDTXT` marks it.
+            self.lay_out_current(vm.space());
+            self.touch_current();
             y += self.descriptor_height() + 7;
             n = fetch(vm, field(vm, t.answers, n * ANSWER + 2))?;
         }
@@ -673,5 +682,48 @@ impl Conversation<m16::Vm> for Engine {
             }
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use motionvm_motion_forth::Machine;
+
+    /// `GDHEIGHT` measures the text a descriptor holds now (`05f1:177b`
+    /// measures live), so native code that sets a text and measures it at
+    /// once — the answer menu does, to stack its answers — sees the new
+    /// text and not the one the last frame laid out. Jeff Jet's table 27
+    /// has answers of one line and of two; the descriptor is first given
+    /// the shortest and laid out as a frame would, then the tallest.
+    #[test]
+    fn a_text_set_natively_is_measured_as_it_now_reads() {
+        let Some(dir) = motionvm_motion_testutil::gamedata_jeffjet() else {
+            eprintln!("skipping: no Jeff Jet gamedata directory");
+            return;
+        };
+        let mut game = crate::titles::jeffjet::open(&dir).expect("opens");
+        game.start().expect("RUN starts");
+        while game.pump().expect("RUN runs to the intro's ANIMPLAY") {}
+        let crate::Game { engine, vm, .. } = &mut game;
+        let mut stack = Vec::new();
+        assert!(
+            engine
+                .plain_word16("NEWDESC", &mut stack, &mut vm.mem)
+                .unwrap()
+        );
+        let laid_out = |engine: &mut crate::Engine, text: i32| {
+            engine.set_text_table(27).unwrap();
+            engine.set_text(text).unwrap();
+            engine.lay_out_texts(vm.space());
+            engine.descriptor_height()
+        };
+        // Entries count from 1.
+        let heights: Vec<(i32, i32)> = (1..8).map(|n| (n, laid_out(engine, n))).collect();
+        let short = *heights.iter().min_by_key(|(_, h)| *h).unwrap();
+        let tall = *heights.iter().max_by_key(|(_, h)| *h).unwrap();
+        assert!(tall.1 > short.1, "the table has taller texts: {heights:?}");
+        laid_out(engine, short.0);
+        engine.set_text(tall.0).unwrap();
+        assert_eq!(engine.descriptor_height(), tall.1, "{heights:?}");
     }
 }

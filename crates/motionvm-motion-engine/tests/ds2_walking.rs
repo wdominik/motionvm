@@ -72,7 +72,7 @@ fn the_protagonist_walks_into_the_park() {
     // He moves, and only ever forwards along the route.
     let xs: Vec<i32> = seen.iter().map(|(x, _, _)| *x).collect();
     assert!(
-        xs.windows(2).all(|w| w[1] >= w[0]),
+        xs.array_windows::<2>().all(|w| w[1] >= w[0]),
         "the walk should not go backwards: {xs:?}"
     );
     assert!(
@@ -92,7 +92,7 @@ fn the_protagonist_walks_into_the_park() {
     // takes to sit back on the line — measured from the point *before* this
     // one, because that is the position the planner still has in hand when it
     // works the step out (0x769f9 reads `curX`, which is the last point).
-    for w in moving.windows(2) {
+    for w in moving.array_windows::<2>() {
         assert_eq!(w[1].0 - w[0].0, 12, "a step is twelve across: {moving:?}");
         let on_line = 311 + (w[0].0 + 80) * 12 / 278;
         assert_eq!(
@@ -109,7 +109,7 @@ fn the_protagonist_walks_into_the_park() {
         "the walk should animate through 102..111: {cycle:?}"
     );
     assert!(
-        cycle.windows(2).any(|w| w[0] != w[1]),
+        cycle.array_windows::<2>().any(|w| w[0] != w[1]),
         "the cycle never advanced: {cycle:?}"
     );
 

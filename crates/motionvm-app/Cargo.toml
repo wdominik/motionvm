@@ -16,7 +16,9 @@ path = "src/main.rs"
 [dependencies]
 motionvm-motion.workspace = true
 motionvm-parsec.workspace = true
+motionvm-adgames.workspace = true
 motionvm-playable.workspace = true
+jiff.workspace = true
 cpal.workspace = true
 winit.workspace = true
 softbuffer.workspace = true

@@ -9,8 +9,8 @@
 /// Where a game's music goes.
 ///
 /// A trait rather than a concrete player because its callers want opposite
-/// things: the front door hands the commands on to an audio thread, and a
-/// test wants to see what was asked for without a sound card in the room. A
+/// things: the front door hands the commands on to the player it renders
+/// with, and a test wants to see what was asked for without a player at all. A
 /// game with no sink installed plays silently. `Send`, because the game that
 /// holds the sink may itself be opened on a worker thread.
 pub trait MusicSink: Send {

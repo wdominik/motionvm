@@ -1,0 +1,8 @@
+# Reference digests for crazy, written by `just digests`.
+#
+# One line per scene or tune: its name, and an FNV-1a 64 of what it
+# composed or wrote. A digest reconstructs nothing and is not a
+# fixture derived from the game's data, which is why it may live here
+# where a rendered frame may not. See motionvm-adgames-testutil's
+# `digest` module for what each one covers.
+intro_registers  0x02e6460c4e5a1128  anchored: a capture of the original driver, write for write

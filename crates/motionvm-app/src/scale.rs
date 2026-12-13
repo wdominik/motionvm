@@ -13,7 +13,7 @@
 //! `Playable::pixel_aspect`: square where the game's grid already matches its
 //! monitor, taller than wide where it did not.
 
-use motionvm_playable::{Framebuffer, PixelAspect};
+use motionvm_playable::{Framebuffer, PixelAspect, PointerPosition};
 
 /// A window dimension as an index. Lossless on every target this workspace
 /// builds for, all of which have a `usize` at least 32 bits wide.
@@ -83,6 +83,73 @@ pub(crate) fn scale_pair(
     }
     // A window too small for the picture even at one: clipped, as before.
     (1, 1)
+}
+
+/// Where the picture sits in the window — its whole-number scale and the
+/// margin that centers it — for mapping the pointer both ways: a position the
+/// platform reports, into the game, and one the game asks for, back out to
+/// the window. Physical pixels throughout; the window has already converted
+/// any logical points.
+pub(crate) struct PointerMap {
+    game: (u32, u32),
+    scale: (u32, u32),
+    offset: (u32, u32),
+}
+
+impl PointerMap {
+    pub(crate) fn new(game: (u32, u32), aspect: PixelAspect, window: (u32, u32)) -> Self {
+        let scale = scale_pair(game, aspect, window.0, window.1);
+        let offset = (
+            (window.0.saturating_sub(game.0 * scale.0)) / 2,
+            (window.1.saturating_sub(game.1 * scale.1)) / 2,
+        );
+        Self {
+            game,
+            scale,
+            offset,
+        }
+    }
+
+    /// A reported position, in the game's pixels. Clamped to the picture: the
+    /// pointer the engine draws cannot leave it, and a hand in the black
+    /// margin means the edge, not a place outside the screen.
+    pub(crate) fn to_game(&self, x: f64, y: f64) -> PointerPosition {
+        // Clamped to the picture, which an `i32` holds.
+        let axis = |p, offset, scale, size| {
+            i32::try_from(
+                (pixel(p).saturating_sub(i64::from(offset)) / i64::from(scale))
+                    .clamp(0, i64::from(size) - 1),
+            )
+            .unwrap_or_default()
+        };
+        PointerPosition {
+            x: axis(x, self.offset.0, self.scale.0, self.game.0),
+            y: axis(y, self.offset.1, self.scale.1, self.game.1),
+        }
+    }
+
+    /// A game pixel's position in the window: its center, so that mapping it
+    /// back lands on the same pixel at any scale and with either margin.
+    pub(crate) fn to_window(&self, p: PointerPosition) -> (f64, f64) {
+        (
+            f64::from(self.offset.0)
+                + f64::from(p.x) * f64::from(self.scale.0)
+                + f64::from(self.scale.0) / 2.0,
+            f64::from(self.offset.1)
+                + f64::from(p.y) * f64::from(self.scale.1)
+                + f64::from(self.scale.1) / 2.0,
+        )
+    }
+}
+
+/// A reported position in whole physical pixels, truncated toward zero the
+/// way a whole-pixel report is.
+#[expect(
+    clippy::as_conversions,
+    reason = "physical pixels truncated toward zero"
+)]
+fn pixel(p: f64) -> i64 {
+    p as i64
 }
 
 /// The pair the window opens on: like [`scale_pair`], but preferring the

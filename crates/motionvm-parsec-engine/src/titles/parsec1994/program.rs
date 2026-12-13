@@ -12,8 +12,8 @@
 //! The addresses in the comments are *Dunkle Schatten*'s `XP01.EXE`, the
 //! build the generation has been read from.
 
+use motionvm_playable::ExactDuration;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 
 use motionvm_parsec_formats::detect::resource_dir;
 use motionvm_render::{Framebuffer, Palette};
@@ -667,15 +667,15 @@ impl Program {
     /// the frame pass takes as its delta at `0x0ED6E` — advances once
     /// every `26D6h` cycles (`0x19F7F`): 9942 cycles of the 1 193 182 Hz
     /// chip, 120 ticks a second.
-    pub(crate) fn frame_duration() -> Duration {
-        Duration::from_nanos(super::Clock::tick_nanos())
+    pub(crate) fn frame_duration() -> ExactDuration {
+        super::Clock::tick_duration()
     }
 
     /// How long a tick lasts now: the timer's, or a retrace of the screen
     /// while the sequence after the main loop plays.
-    pub(crate) fn tick_duration(&self) -> Duration {
+    pub(crate) fn tick_duration(&self) -> ExactDuration {
         if self.ending.is_some() {
-            return Duration::from_nanos(super::title::frame_nanos());
+            return super::title::frame_duration();
         }
         Program::frame_duration()
     }

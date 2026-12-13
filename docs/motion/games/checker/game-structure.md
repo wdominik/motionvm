@@ -84,7 +84,7 @@ location each enters:
 91–98  37  3  4 38  5 39  9 17
 ```
 
-A dash is a task that sets a wait and no location. The mini-games, locations
+A dash is a task that sets a wait and no location. The minigames, locations
 20 to 39, are threaded through the story one at a time, each between two
 visits to a story location; locations 5 and 9 are the ones the story keeps
 coming back to ([module map](module-map.md#location-modules)). One step is

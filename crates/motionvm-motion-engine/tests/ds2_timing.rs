@@ -31,7 +31,7 @@ fn play(game: &mut Game<Vm>, frames: usize) {
 }
 
 #[test]
-#[ignore]
+#[ignore = "a timing measurement to run by hand, not a check"]
 #[expect(
     clippy::too_many_lines,
     reason = "a measurement rig: one frame, timed stage by stage, reads best as one list"

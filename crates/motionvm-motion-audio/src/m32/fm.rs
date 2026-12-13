@@ -340,7 +340,7 @@ impl Fm {
 
     /// The same, appended to a buffer the caller keeps.
     ///
-    /// Both sides hold on to their allocation, which is what the audio thread
+    /// Both sides hold on to their allocation, which is what the render path
     /// needs: after the first few notes nothing here reaches the allocator.
     pub fn take_into(&mut self, out: &mut Vec<Write>) {
         out.append(&mut self.out);
@@ -567,8 +567,8 @@ impl Fm {
     /// uses; `None` writes both, bank 1 first — the order the original goes in.
     ///
     /// Two guards here that the original does not have, both for values that
-    /// can only arrive from a damaged song and both on the audio thread, where
-    /// a panic is not a failed test but a dead process:
+    /// can only arrive from a damaged song and both on the render path, where
+    /// a panic is not a failed test but a game stopped mid-run:
     ///
     /// - The curve table has 64 entries and is indexed by `velocity >> 1`, so a
     ///   velocity above 127 reads past it. MIDI velocity is seven bits and the

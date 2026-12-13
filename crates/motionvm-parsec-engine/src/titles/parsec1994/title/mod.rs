@@ -61,6 +61,8 @@ use crate::titles::parsec1994::{RETRACE_DEN, RETRACE_NUM, Request};
 
 /// Cycles a second of the timer chip.
 const PIT_HZ: u64 = 1_193_182;
+/// The time base a title's retrace is counted on, the game's own.
+const FRAME_BASE: std::num::NonZeroU64 = std::num::NonZeroU64::new(PIT_HZ * RETRACE_DEN).unwrap();
 /// The hundredth's period: `0xC128` takes the elapsed cycles off
 /// `cs:[0EAh]` and `0xC142` adds `2E9Ah` back for each count (Dunkle
 /// Schatten's; `XP01` `0x19F88`, `0x19FA2`).
@@ -69,11 +71,14 @@ const HUNDREDTH_PERIOD: u64 = 0x2E9A;
 /// How long one tick of the title program lasts: one retrace of VGA mode
 /// 13h, the rate the entry effect of `XP01` waits on too — not in the
 /// program, the card's.
+pub(crate) fn frame_duration() -> motionvm_playable::ExactDuration {
+    motionvm_playable::ExactDuration::new(RETRACE_NUM, FRAME_BASE)
+}
+
+/// Truncated projection retained for the ending's duration assertions.
+#[cfg(test)]
 pub(crate) fn frame_nanos() -> u64 {
-    u64::try_from(
-        u128::from(RETRACE_NUM) * 1_000_000_000 / (u128::from(PIT_HZ) * u128::from(RETRACE_DEN)),
-    )
-    .unwrap_or(u64::MAX)
+    u64::try_from(frame_duration().truncated().as_nanos()).unwrap()
 }
 
 /// Timer cycles elapsed after `frames` retraces.

@@ -27,7 +27,7 @@ use std::path::{Path, PathBuf};
 
 /// Every family the workspace holds. A new family adds its name here, which
 /// is what lets the rules below tell its crates from the neutral ones.
-const FAMILIES: &[&str] = &["motion", "parsec"];
+const FAMILIES: &[&str] = &["motion", "parsec", "adgames"];
 
 /// Every component the workspace holds: unprefixed names, told from the
 /// neutral layer's by this list alone. A component with a tree of its own

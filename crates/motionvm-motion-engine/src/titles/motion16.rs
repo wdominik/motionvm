@@ -221,6 +221,10 @@ impl Driven for Game<m16::Vm> {
     /// Startup runs to the game's own parked loop before returning, under
     /// [`Game::park`]'s budget: the window does not exist yet, so a startup
     /// that never parks has to answer instead of spin.
+    fn set_start_time(&mut self, started: motionvm_playable::LocalDateTime) {
+        self.engine.set_start_time(started);
+    }
+
     fn start(&mut self) -> Result<()> {
         Game::<m16::Vm>::start(self)?;
         Game::<m16::Vm>::park(self)
@@ -258,7 +262,7 @@ impl Driven for Game<m16::Vm> {
         self.engine.frame()
     }
 
-    fn frame_duration(&self) -> Option<std::time::Duration> {
+    fn frame_duration(&self) -> Option<motionvm_playable::ExactDuration> {
         Game::<m16::Vm>::frame_duration(self)
     }
 

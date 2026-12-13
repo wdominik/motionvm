@@ -289,8 +289,8 @@ impl Player {
                 .position(|&k| {
                     d.record(k).is_some_and(|rec| {
                         motionvm_parsec_formats::to_cp437(rec.text)
-                            .windows(2)
-                            .any(|w| w == [3, ev])
+                            .array_windows::<2>()
+                            .any(|&w| w == [3, ev])
                     })
                 })
                 .unwrap_or(0)

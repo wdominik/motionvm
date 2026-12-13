@@ -170,10 +170,10 @@ pub struct Sequencer {
     master: u8,
     /// The track that was stopped for running away, if one was.
     ///
-    /// Recorded rather than reported on the spot because there is nowhere to
-    /// report to from the audio thread. [`Sequencer::runaway`] is how the game
-    /// side finds out, and it is the same "counted and reported, never silent"
-    /// shape the VM uses for its stray reads.
+    /// Recorded rather than reported on the spot because a render has nowhere
+    /// to report to. [`Sequencer::runaway`] is how the game side finds out,
+    /// and it is the same "counted and reported, never silent" shape the VM
+    /// uses for its stray reads.
     runaway: Option<usize>,
 }
 
@@ -382,7 +382,7 @@ impl Sequencer {
     /// The track that was stopped for chaining events without end, if any.
     ///
     /// Answers `None` for every song the game ships. A `Some` means the data
-    /// was damaged in a way that would otherwise have spun the audio thread.
+    /// was damaged in a way that would otherwise have spun the render path.
     pub fn runaway(&self) -> Option<usize> {
         self.runaway
     }
@@ -491,11 +491,11 @@ impl Sequencer {
 
             guard += 1;
             if guard >= RUNAWAY_TRACK {
-                // Stop the track rather than the process. This runs inside the
-                // audio callback, where an `assert!` is not a failed test but a
-                // dead program — and the cause would be a song with a cycle of
-                // zero-delta events, which is damaged data rather than a bug
-                // here. The track is marked done, so the rest of the song plays
+                // Stop the track rather than the game. This runs on the render
+                // path, where an `assert!` is not a failed test but a game
+                // stopped mid-run — and the cause would be a song with a
+                // cycle of zero-delta events, which is damaged data rather
+                // than a bug here. The track is marked done, so the rest of the song plays
                 // on without it and the silence says which one gave up.
                 self.tracks[i].done = true;
                 self.runaway = Some(i);

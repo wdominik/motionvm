@@ -253,7 +253,7 @@ pub(crate) fn narrow(n: usize) -> u32 {
 /// A 16-bit cell read signed: the machine's own reading of an inline operand
 /// or a field the format keeps signed.
 pub(crate) fn sign16(cell: u16) -> i16 {
-    i16::from_le_bytes(cell.to_le_bytes())
+    cell.cast_signed()
 }
 
 /// The low sixteen bits of a word: a code out of a bit buffer.

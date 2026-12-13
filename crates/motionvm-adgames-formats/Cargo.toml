@@ -1,0 +1,20 @@
+[package]
+name = "motionvm-adgames-formats"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+description = "Crazy Circus's file formats, read byte for byte: the program's LE image and its tables, the resource archives, pictures, fonts, sound and saves"
+
+[dependencies]
+
+# Deliberately empty above: this crate reads the game's formats with nothing but
+# std. The dependency below is for the test suite only and does not ship.
+[dev-dependencies]
+motionvm-adgames-testutil.workspace = true
+
+[lints]
+workspace = true

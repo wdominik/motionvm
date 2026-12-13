@@ -11,12 +11,13 @@
 # GAMEDATA_VLOOMES at your copy of Victor Loomes – Das Spiel, GAMEDATA_EDDIEM
 # at your copy of Falsches Spiel mit Eddie M., GAMEDATA_CHECKER at your copy
 # of Checker 2000, GAMEDATA_DS1 at your copy of Dunkle Schatten,
-# GAMEDATA_CAPZINS at your copy of Captain Zins and GAMEDATA_BIFI2 at your
-# copy of Bi-Fi 2 - Action in Hollywood — the
-# defaults are directories next to this one, which is where a checkout beside
-# installed copies of the games finds them. Tests
-# that need data and cannot find it skip themselves; a *wrong* path panics
-# rather than skipping, so a typo cannot read as "no data on this machine".
+# GAMEDATA_CAPZINS at your copy of Captain Zins, GAMEDATA_BIFI2 at your copy
+# of Bi-Fi 2 - Action in Hollywood and GAMEDATA_CRAZY at the CRAZY-CD folder
+# of your copy of Crazy Circus — the defaults are directories next to this
+# one, which is where a checkout beside installed copies of the games finds
+# them. Tests that need data and cannot find it skip themselves; a *wrong*
+# path panics rather than skipping, so a typo cannot read as "no data on this
+# machine".
 DEFAULT_GAMEDATA_DS2 := justfile_directory() / ".." / "games" / "DS2"
 GAMEDATA_DS2 := DEFAULT_GAMEDATA_DS2
 DEFAULT_GAMEDATA_ENVIRO := justfile_directory() / ".." / "games" / "ENVIRO"
@@ -37,6 +38,8 @@ DEFAULT_GAMEDATA_CAPZINS := justfile_directory() / ".." / "games" / "CAPZINS"
 GAMEDATA_CAPZINS := DEFAULT_GAMEDATA_CAPZINS
 DEFAULT_GAMEDATA_BIFI2 := justfile_directory() / ".." / "games" / "BIFI2"
 GAMEDATA_BIFI2 := DEFAULT_GAMEDATA_BIFI2
+DEFAULT_GAMEDATA_CRAZY := justfile_directory() / ".." / "games" / "CRAZY-CD"
+GAMEDATA_CRAZY := DEFAULT_GAMEDATA_CRAZY
 
 # What actually reaches the suite.
 #
@@ -48,9 +51,10 @@ GAMEDATA_BIFI2 := DEFAULT_GAMEDATA_BIFI2
 # all ship a DATA.-1-, so probing for that would let any of those defaults match
 # another game's directory. The two 32-bit games both ship 001.RSC and
 # ENGINE.EXE, so each is probed for the file the other lacks: the loose 000.PAL
-# of Dunkle Schatten 2, the ENGINE.RSC of Checker 2000. The two PARSEC games
-# are probed for their room containers, RESOURCE/DSROOM.DAT and
-# RESOURCE/CZROOM.DAT, which no other game ships.
+# of Dunkle Schatten 2, the ENGINE.RSC of Checker 2000. The three PARSEC games
+# are probed for their room containers, RESOURCE/DSROOM.DAT,
+# RESOURCE/CZROOM.DAT and RESOURCE/BFROOM.DAT, which no other game ships, and
+# Crazy Circus for its program, CRAZY.EXE.
 _DATA_DS2 := if GAMEDATA_DS2 != DEFAULT_GAMEDATA_DS2 { GAMEDATA_DS2 } \
     else if path_exists(GAMEDATA_DS2 / "000.PAL") == "true" { GAMEDATA_DS2 } \
     else { "" }
@@ -80,6 +84,9 @@ _DATA_CAPZINS := if GAMEDATA_CAPZINS != DEFAULT_GAMEDATA_CAPZINS { GAMEDATA_CAPZ
     else { "" }
 _DATA_BIFI2 := if GAMEDATA_BIFI2 != DEFAULT_GAMEDATA_BIFI2 { GAMEDATA_BIFI2 } \
     else if path_exists(GAMEDATA_BIFI2 / "RESOURCE" / "BFROOM.DAT") == "true" { GAMEDATA_BIFI2 } \
+    else { "" }
+_DATA_CRAZY := if GAMEDATA_CRAZY != DEFAULT_GAMEDATA_CRAZY { GAMEDATA_CRAZY } \
+    else if path_exists(GAMEDATA_CRAZY / "CRAZY.EXE") == "true" { GAMEDATA_CRAZY } \
     else { "" }
 
 # Savegames cannot be reconstructed, only played to, and never enter the
@@ -111,6 +118,7 @@ _GAMES := 'MOTIONVM_GAMEDATA_DS2="' + _DATA_DS2 + '" ' + \
     'MOTIONVM_GAMEDATA_DS1="' + _DATA_DS1 + '" ' + \
     'MOTIONVM_GAMEDATA_CAPZINS="' + _DATA_CAPZINS + '" ' + \
     'MOTIONVM_GAMEDATA_BIFI2="' + _DATA_BIFI2 + '" ' + \
+    'MOTIONVM_GAMEDATA_CRAZY="' + _DATA_CRAZY + '" ' + \
     'MOTIONVM_SAVES="' + _SAVES + '"'
 
 _default:
@@ -285,7 +293,7 @@ doc:
 
 # One of the games: `just run ds2`, `just run checker`, `just run enviro`,
 # `just run jeffjet`, `just run hfa`, `just run vloomes`, `just run eddiem`,
-# `just run ds1`, `just run capzins`.
+# `just run ds1`, `just run capzins`, `just run bifi2`, `just run crazy`.
 #
 # The slug is required and there is no default — a `just run` that picked a
 # game would pick it for everyone. A recipe per game would be a copy of one
@@ -304,7 +312,8 @@ run GAME *ARGS:
         ds1)     dir='{{ GAMEDATA_DS1 }}' ;;
         capzins) dir='{{ GAMEDATA_CAPZINS }}' ;;
         bifi2)   dir='{{ GAMEDATA_BIFI2 }}' ;;
-        *) echo "just run <ds2|checker|enviro|jeffjet|hfa|vloomes|eddiem|ds1|capzins|bifi2> [args]" >&2; exit 2 ;;
+        crazy)   dir='{{ GAMEDATA_CRAZY }}' ;;
+        *) echo "just run <ds2|checker|enviro|jeffjet|hfa|vloomes|eddiem|ds1|capzins|bifi2|crazy> [args]" >&2; exit 2 ;;
     esac
     cargo run --release -p motionvm-app -- "$dir" {{ ARGS }}
 
@@ -315,3 +324,7 @@ tools *ARGS:
 # The PARSEC family's, the same way: `just tools-parsec info GAMEDIR`.
 tools-parsec *ARGS:
     cargo run --release -p motionvm-parsec-tools -- {{ARGS}}
+
+# The adgames family's, the same way: `just tools-adgames replay GAMEDIR --ticks N`.
+tools-adgames *ARGS:
+    cargo run --release -p motionvm-adgames-tools -- {{ARGS}}

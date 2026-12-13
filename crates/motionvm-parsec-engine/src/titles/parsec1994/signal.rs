@@ -159,8 +159,8 @@ impl Calls {
             .and_then(|b| b.get(..0x20))
             .ok_or_else(|| super::profile::refused("the input's unlock", at))?;
         let i = b
-            .windows(3)
-            .position(|w| w == [0x6A, 0x04, 0x9A])
+            .array_windows::<3>()
+            .position(|&w| w == [0x6A, 0x04, 0x9A])
             .ok_or_else(|| super::profile::refused("the input's unlock", at))?;
         let band_release = (
             u16::from_le_bytes([b[i + 5], b[i + 6]]),

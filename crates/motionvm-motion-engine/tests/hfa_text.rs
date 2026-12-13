@@ -139,7 +139,7 @@ fn the_six_intro_pages_read_table_16_in_order() {
         "at least two intro pages should have been read out of table 16, saw {seen:?}"
     );
     assert!(
-        order.windows(2).all(|w| w[0] < w[1]),
+        order.array_windows::<2>().all(|w| w[0] < w[1]),
         "the pages should arrive in the table's order, got {order:?}"
     );
 }

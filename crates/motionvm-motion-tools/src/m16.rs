@@ -432,9 +432,10 @@ fn write_symbols(f: &mut impl Write, m: &scr::ScrModule, bytes: usize) -> std::i
             ":"
         };
         let value = match kind {
-            "VAR" | "CONST" => e.body.get(1).map_or(String::new(), |v| {
-                format!("  = {}", i16::from_le_bytes(v.to_le_bytes()))
-            }),
+            "VAR" | "CONST" => e
+                .body
+                .get(1)
+                .map_or(String::new(), |v| format!("  = {}", v.cast_signed())),
             _ => String::new(),
         };
         writeln!(

@@ -8,7 +8,7 @@
 //! without opening one.
 
 use super::roster;
-use motionvm_playable::Playable;
+use motionvm_playable::{LocalDateTime, Playable, StartConfig};
 use std::path::PathBuf;
 
 /// The usage text, with the game list built from the roster so the two
@@ -42,7 +42,7 @@ options:
   --entry E       with --loc: arrive in it through the game's own arrival
                   point E. A game whose locations have none refuses it.
   --no-sound      do not open an audio device.
-  -h, --help      this text.
+  -h, --help      this text; with GAMEDIR, also show its launch switches.
 "
     )
 }
@@ -79,12 +79,16 @@ pub(crate) struct Options {
     pub(crate) entry: Option<i32>,
     pub(crate) quiet: bool,
     pub(crate) help: bool,
+    /// Validated against the opened game before any startup commands run.
+    pub(crate) switches: Vec<String>,
 }
 
 /// Reads the command line, or says what is wrong with it.
 ///
-/// A hand-written parser rather than a crate, to keep the dependency list at
-/// the six it needs to run at all.
+/// A hand-written parser rather than a crate, to keep the dependency list
+/// short. It knows the window's own flags; any other `--word` is kept as a
+/// candidate launch switch, because only the opened game can say whether it
+/// declares one — [`start_config`] decides, before anything starts.
 ///
 /// The one thing worth being careful about is what a positional argument is.
 /// "The first argument that does not start with `--`" is the obvious rule and
@@ -100,7 +104,9 @@ pub(crate) fn parse_args(args: &[String]) -> Result<Options, String> {
         entry: None,
         quiet: false,
         help: false,
+        switches: Vec::new(),
     };
+    let mut seen = std::collections::BTreeSet::new();
     let mut positional = None;
     let mut it = args.iter();
     while let Some(a) = it.next() {
@@ -109,6 +115,12 @@ pub(crate) fn parse_args(args: &[String]) -> Result<Options, String> {
                 .cloned()
                 .ok_or_else(|| format!("{flag} needs a value"))
         };
+        if a.starts_with('-') && a.len() > 1 {
+            let key = if a == "-h" { "--help" } else { a.as_str() };
+            if !seen.insert(key) {
+                return Err(format!("duplicate option {key}"));
+            }
+        }
         match a.as_str() {
             "-h" | "--help" => opt.help = true,
             "--no-sound" => opt.quiet = true,
@@ -125,6 +137,13 @@ pub(crate) fn parse_args(args: &[String]) -> Result<Options, String> {
                     v.parse()
                         .map_err(|_| format!("--entry wants a number, not {v:?}"))?,
                 );
+            }
+            // Not refused yet, only set aside: whether `--word` means
+            // anything is the opened game's to say, and [`start_config`]
+            // refuses it then if the game declares no such switch.
+            // Two ASCII dashes, so the switch starts on a character boundary.
+            _ if a.starts_with("--") => {
+                opt.switches.push(a.get(2..).unwrap_or_default().to_owned());
             }
             // Rejected rather than ignored: a mistyped flag that is silently
             // dropped looks exactly like one that did nothing, and the two are
@@ -144,6 +163,59 @@ pub(crate) fn parse_args(args: &[String]) -> Result<Options, String> {
     }
     opt.dir = positional.map(PathBuf::from);
     Ok(opt)
+}
+
+/// The window's own flags, which no game's switch may take over.
+const GLOBAL_FLAGS: [&str; 4] = ["help", "loc", "entry", "no-sound"];
+
+/// Checks what the opened game declares: well-formed keys, none twice, and
+/// none a global flag would have consumed before the game saw it. Shared by
+/// help and launch, so help never advertises a switch a launch would refuse.
+fn declarations(game: &dyn Playable) -> motionvm_playable::Result<()> {
+    StartConfig::new(LocalDateTime::default(), game.launch_switches(), [])?;
+    for switch in game.launch_switches() {
+        if GLOBAL_FLAGS.contains(&switch.key) {
+            return Err(format!(
+                "launch switch --{} conflicts with a global option",
+                switch.key
+            )
+            .into());
+        }
+    }
+    Ok(())
+}
+
+/// The launch inputs for the opened game: its declared switches at their
+/// defaults, each `--key` on the command line turning one on. A flag the
+/// game does not declare is refused here, by name.
+pub(crate) fn start_config(
+    game: &dyn Playable,
+    local_time: LocalDateTime,
+    switches: &[String],
+) -> motionvm_playable::Result<StartConfig> {
+    declarations(game)?;
+    StartConfig::new(
+        local_time,
+        game.launch_switches(),
+        switches.iter().map(|k| (k.as_str(), true)),
+    )
+}
+
+/// The usage text with the opened game's own switches appended, read from
+/// the same declarations a launch is checked against.
+pub(crate) fn game_usage(game: &dyn Playable) -> motionvm_playable::Result<String> {
+    declarations(game)?;
+    let mut out = usage();
+    if !game.launch_switches().is_empty() {
+        out.push_str("\nGame launch switches (a flag enables its value):\n");
+        for switch in game.launch_switches() {
+            out.push_str(&format!(
+                "  --{}  {} — {} (default: {})\n",
+                switch.key, switch.label, switch.help, switch.default
+            ));
+        }
+    }
+    Ok(out)
 }
 
 /// Asks for the game directory with the platform's own folder dialog, and
@@ -291,7 +363,14 @@ mod tests {
 
     #[test]
     fn an_unknown_option_is_refused_rather_than_ignored() {
-        let e = parse(&["--sound"]).unwrap_err();
+        let opt = parse(&["--sound"]).unwrap();
+        let e = StartConfig::new(
+            LocalDateTime::default(),
+            &[],
+            opt.switches.iter().map(|k| (k.as_str(), true)),
+        )
+        .unwrap_err()
+        .to_string();
         assert!(e.contains("unknown option --sound"), "{e}");
     }
 

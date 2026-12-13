@@ -20,8 +20,8 @@
 //! `crate::draw` — the scaler among it — and the image-as-data reader the
 //! program's tables come through.
 
+use motionvm_playable::ExactDuration;
 use std::path::Path;
-use std::time::Duration;
 
 use motionvm_parsec_formats::Title;
 use motionvm_render::{Framebuffer, Palette};
@@ -154,7 +154,7 @@ pub(crate) trait Runtime: Send {
     /// How long a frame should last.
     ///
     /// The rate is the program's own, read from its code.
-    fn frame_duration(&self) -> Duration;
+    fn frame_duration(&self) -> ExactDuration;
 
     /// Where the music goes. A title that plays no music drops the sink,
     /// which is the default.

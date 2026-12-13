@@ -73,6 +73,23 @@ impl Engine {
         Ok(())
     }
 
+    /// [`Engine::changing`] for a change of what a text shows: the old text
+    /// is marked as it was laid out, and then its layout is forgotten, so
+    /// the new one is marked — and measured, until it is laid out again —
+    /// as it now reads ([`Engine::forget_layout`]).
+    fn changing_text(
+        &mut self,
+        word: &'static str,
+        change: impl FnOnce(&mut Descriptor),
+    ) -> Result<()> {
+        let i = self.require_selected(word)?;
+        self.touch(i);
+        change(&mut self.scene.descriptors[i]);
+        self.forget_layout();
+        self.touch(i);
+        Ok(())
+    }
+
     /// `SDX`, `SDCX`/`SDCEN`, `SDOX`: the horizontal coordinate and what it means.
     ///
     /// The three words differ only in the [`Placement`] they store beside the
@@ -241,7 +258,7 @@ impl Engine {
         if !always && d.text == Some(v) {
             return Ok(());
         }
-        self.changing("SDTXT", |d| {
+        self.changing_text("SDTXT", |d| {
             // The record is made here when the descriptor was not a text
             // before; one that was keeps its slots and window.
             if d.text.is_none() {
@@ -267,7 +284,7 @@ impl Engine {
         if !always && settled {
             return Ok(());
         }
-        self.changing("SDTB", |d| {
+        self.changing_text("SDTB", |d| {
             d.shows = Shows::Picture(v);
             if allocates && d.text.is_none() {
                 // The 32-bit engine allocates the text record here (0x71d45),

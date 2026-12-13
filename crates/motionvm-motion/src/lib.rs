@@ -7,11 +7,13 @@
 //! Pairing the two is exactly this crate's job, and only this crate's: a
 //! platform links the family here and needs neither half by name.
 
+#[cfg(test)]
+mod audio_tests;
 mod music;
 
 use motionvm_motion_engine::titles;
 use motionvm_motion_engine::titles::Driven;
-use motionvm_playable::{AudioSource, Family, GameCard, LocationRequest, Playable, Result};
+use motionvm_playable::{Family, GameCard, LocationRequest, PcmClock, PcmSink, Playable, Result};
 use std::path::Path;
 
 /// The family, as a window's roster lists it.
@@ -48,21 +50,35 @@ impl Family for Motion {
         Ok(Box::new(Front {
             game: titles::open(dir)?,
             dir: dir.to_path_buf(),
+            audio: None,
+            clock: PcmClock::new(Default::default()),
+            audio_error: None,
         }))
     }
 }
 
 /// The front door's own face of the contract: one opened game, driven
 /// through the family-internal [`Driven`] trait, with the one thing the
-/// engine cannot do for itself — opening its music — done here, where both
+/// engine cannot do for itself — playing its music — done here, where both
 /// halves are known.
 ///
-/// Every method below forwards. That is the orphan rule's doing and this is
-/// the crate it lands in; the reason is written once, on [`Driven`].
+/// Input and pictures forward. That is the orphan rule's doing and this is
+/// the crate it lands in; the reason is written once, on [`Driven`]. A step
+/// does more: it renders the music for the wait the game asked for, then
+/// lets the game take its next native step once that wait is over.
 struct Front {
     /// The opened game, behind the family's own trait.
     game: Box<dyn Driven>,
-    /// The game directory, kept for [`Playable::open_music`]: the driver
+    /// The music player, rendered on the game's own thread so that every
+    /// sample is made whether or not a device is listening. `None` when the
+    /// drivers would not open — see `audio_error`.
+    audio: Option<Box<dyn music::Renderer>>,
+    /// Splits the game's waits into the sample counts rendered for them.
+    clock: PcmClock,
+    /// Why the music would not open, reported with the diagnostics: the game
+    /// is playable without it.
+    audio_error: Option<String>,
+    /// The game directory, kept for [`Playable::start`]: the driver
     /// files come from where the game is.
     dir: std::path::PathBuf,
 }
@@ -84,12 +100,44 @@ impl Playable for Front {
         self.game.seed(seed);
     }
 
-    fn start(&mut self) -> Result<()> {
+    fn start(
+        &mut self,
+        config: &motionvm_playable::StartConfig,
+        _pcm: &mut dyn PcmSink,
+    ) -> Result<()> {
+        config.validate(self.launch_switches())?;
+        self.clock = PcmClock::new(config.audio);
+        match music::open_music(
+            &self.dir,
+            self.game.generation(),
+            config.audio.render_rate.get(),
+        ) {
+            Ok((renderer, sink)) => {
+                self.audio = Some(renderer);
+                self.game.set_music(sink);
+            }
+            Err(e) => self.audio_error = Some(e.to_string()),
+        }
+        self.game.set_start_time(config.local_time);
         Ok(self.game.start()?)
     }
 
-    fn step(&mut self) -> Result<()> {
-        Ok(self.game.step()?)
+    fn step(&mut self, pcm: &mut dyn PcmSink) -> Result<()> {
+        let Self {
+            game, audio, clock, ..
+        } = self;
+        clock.advance(
+            pcm,
+            |out| {
+                if let Some(audio) = audio {
+                    audio.fill(out.as_flattened_mut());
+                }
+            },
+            || {
+                game.step()?;
+                Ok(game.frame_duration())
+            },
+        )
     }
 
     fn pointer(&mut self, x: i32, y: i32) {
@@ -112,7 +160,7 @@ impl Playable for Front {
         self.game.wheel(dx, dy);
     }
 
-    fn text(&mut self, text: &str) {
+    fn text(&mut self, text: &str, _origin: Option<&motionvm_playable::KeyPress>) {
         self.game.text(text);
     }
 
@@ -124,18 +172,8 @@ impl Playable for Front {
         self.game.frame()
     }
 
-    fn frame_duration(&self) -> Option<std::time::Duration> {
-        self.game.frame_duration()
-    }
-
-    /// Every game this family plays ships music, so the answer is a source
-    /// or a reason, never `None` — and the sink lands on the game here,
-    /// before `start`, which is the whole reason the front door holds the
-    /// directory.
-    fn open_music(&mut self, rate: u32) -> Result<Option<Box<dyn AudioSource>>> {
-        let (source, sink) = music::open_music(&self.dir, self.game.generation(), rate)?;
-        self.game.set_music(sink);
-        Ok(Some(source))
+    fn frame_duration(&self) -> Option<motionvm_playable::ExactDuration> {
+        self.clock.frame_duration()
     }
 
     fn set_saves(&mut self, dir: &Path) -> Result<()> {
@@ -147,7 +185,14 @@ impl Playable for Front {
     }
 
     fn diagnostics(&self) -> Vec<motionvm_playable::Diagnostic> {
-        self.game.diagnostics()
+        let mut notes = self.game.diagnostics();
+        if let Some(error) = &self.audio_error {
+            notes.push(motionvm_playable::Diagnostic {
+                subject: "sound is off",
+                detail: error.clone(),
+            });
+        }
+        notes
     }
 
     fn finished(&self) -> bool {

@@ -236,6 +236,12 @@ mod tests {
     fn the_view_slides_four_columns_a_frame_and_lands_on_the_target() {
         let mut e = wide_screen();
         e.start_slide(false, 10);
+        let wait = e.frame_duration().unwrap();
+        assert_eq!((wait.units(), wait.units_per_second().get()), (17, 1020));
+        assert_eq!(wait.truncated().as_nanos(), 16_666_666);
+        let before = e.master_ticks();
+        e.advance_clock();
+        assert_eq!(e.master_ticks() - before, 17);
         let mut frames = 0;
         while e.transitions.slide.is_some() {
             e.advance_slide();

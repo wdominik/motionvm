@@ -4,19 +4,20 @@
 //! [`run`] builds the event loop and hands it an [`App`]; everything after
 //! that is winit's callbacks. The frame clock, the present rate, the palette
 //! lookup and the scaling all live in here, because they are one subject —
-//! how the game's 25 pictures a second reach a physical display — and none
+//! how the game's pictures and waits reach a physical display — and none
 //! of them mean anything before a window exists.
 
 use super::cli::{Options, choose_game, parse_args, usage};
-use super::scale::{base_pair, blit, opening_pair, scale_pair};
-use super::{data_path, keys, note, roster, sound};
+use super::pacing::FRAME;
+use super::scale::{PointerMap, base_pair, blit, opening_pair, scale_pair};
+use super::{data_path, input, keys, note, pacing, roster, sound};
 use std::path::PathBuf;
 
 use std::num::NonZeroU32;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use motionvm_playable::{Button, LocationRequest, Playable};
+use motionvm_playable::{Button, LocalDateTime, LocationRequest, Playable};
 use winit::application::ApplicationHandler;
 use winit::event::{ElementState, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
@@ -31,10 +32,10 @@ pub(crate) fn run() -> Result<(), motionvm_playable::Error> {
         entry,
         quiet,
         help,
+        switches,
     } = parse_args(&args)?;
     if help {
-        print!("{}", usage());
-        return Ok(());
+        return help_for(dir.as_deref(), &switches);
     }
 
     // A path from the command line is taken at its word: a wrong one fails on
@@ -59,6 +60,7 @@ pub(crate) fn run() -> Result<(), motionvm_playable::Error> {
             }
         },
     };
+    let mut config = configure(game.as_ref(), &switches)?;
     // Before `start()`, because startup already draws: whatever the game
     // draws random numbers from is seeded from the clock, so two launches are
     // two runs. The engines are built with a fixed seed and stay on it unless
@@ -66,42 +68,13 @@ pub(crate) fn run() -> Result<(), motionvm_playable::Error> {
     // and compare — so this call is the whole difference between a player's
     // run and a checked one, and it belongs on the platform's side because
     // only the platform knows which of the two this is.
-    //
-    // Nanoseconds since the epoch, whose low bits are what an engine narrowing
-    // this to its own state width will keep — and they turn over every few
-    // seconds, so two launches are two seeds. A clock set before 1970 is a
-    // machine whose time is wrong and seeds zero, which is a seed like any
-    // other.
-    game.seed(
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |d| u64::try_from(d.as_nanos()).unwrap_or(u64::MAX)),
-    );
+    game.seed(random_seed());
 
-    // Before `start()`: the very first location is entered during startup and
-    // the game's first song has to find its way out already open. How music
-    // happens is the game's own affair behind the contract: the window opens
-    // the device, hands the game the device's rate, and takes back a source
-    // for the audio thread — or nothing, for a game with nothing to play.
-    let audio = if quiet {
-        None
-    } else {
-        let opened = sound::output().and_then(|out| {
-            let Some(source) = game.open_music(out.rate()).map_err(|e| e.to_string())? else {
-                // A game with nothing to play: silence by design, no line.
-                return Ok(None);
-            };
-            Ok(Some(sound::spawn(&out, source)?))
-        });
-        match opened {
-            Ok(stream) => stream,
-            // Silence is not a reason to stop: the game is playable without it.
-            Err(e) => {
-                note(&format!("sound is off: {e}"));
-                None
-            }
-        }
-    };
+    // Before `start()` too: the game's first song can fire during its own
+    // startup, so the render rate has to be fixed by then — and it follows
+    // the device, which is opened here.
+    let (audio_config, mut pcm, audio) = sound::start(game.preferred_audio_rate(), quiet);
+    config.audio = audio_config;
     // Where the program writes — savegames and the F12 picture — is the
     // platform data directory, and nothing on the command line moves it. The
     // originals keep their save slots beside their own binaries, among the
@@ -128,7 +101,7 @@ pub(crate) fn run() -> Result<(), motionvm_playable::Error> {
     // `start()` returns with the game parked in its native frame loop; from
     // that point every frame belongs to the game, and the game is what
     // enters its first location.
-    game.start()?;
+    game.start(&config, &mut pcm)?;
 
     // `--loc` is for looking at some other location without playing to it.
     // It is asked for after the run above because startup assigns the start
@@ -159,16 +132,19 @@ pub(crate) fn run() -> Result<(), motionvm_playable::Error> {
         game,
         window: None,
         surface: None,
-        next_frame: Instant::now(),
+        next_frame: None,
         mods: ModifiersState::empty(),
         cursor: (0, 0),
         paused: false,
-        frames: 0,
+        steps: 0,
+        pacer: pacing::Pacer::default(),
         shot,
         colors: [0; 256],
         lut_palette: None,
+        shown: Vec::new(),
         perf: std::env::var_os("MOTIONVM_PERF").is_some().then(Perf::new),
         _audio: audio,
+        pcm,
         stopped: None,
     };
     event_loop.run_app(&mut app)?;
@@ -184,26 +160,67 @@ pub(crate) fn run() -> Result<(), motionvm_playable::Error> {
     for line in app.game.diagnostics() {
         note(&line.to_string());
     }
+    let (underruns, overruns) = app.pcm.counts();
+    if underruns != 0 || overruns != 0 {
+        note(&format!(
+            "sound: {underruns} silent device frames, {overruns} dropped render frames"
+        ));
+    }
     match app.stopped {
         Some(why) => Err(why.into()),
         None => Ok(()),
     }
 }
 
-/// A pointer position as the platform reports it, in whole window pixels.
-#[expect(
-    clippy::as_conversions,
-    reason = "a position in window pixels, truncated toward zero the way a whole-pixel report is"
-)]
-fn pixel(position: f64) -> i32 {
-    position as i32
+/// Nanoseconds since the epoch, whose low bits are what an engine narrowing
+/// this to its own state width will keep — and they turn over every few
+/// seconds, so two launches are two seeds. A clock set before 1970 is a
+/// machine whose time is wrong and seeds zero, which is a seed like any other.
+fn random_seed() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| u64::try_from(d.as_nanos()).unwrap_or(u64::MAX))
 }
 
-/// A window dimension or scale as a coordinate. A window wider than
-/// `i32::MAX` pixels does not exist, and saturating is what keeps the
-/// arithmetic finite if a platform ever claims one.
-fn coord(n: u32) -> i32 {
-    i32::try_from(n).unwrap_or(i32::MAX)
+/// `--help`, which never opens a dialog and never starts anything. Given a
+/// directory that opens, it adds that game's own switches, and refuses one
+/// the game does not offer as a launch would; given a directory that does
+/// not open, it is the plain text, with the reason on stderr.
+fn help_for(dir: Option<&std::path::Path>, switches: &[String]) -> motionvm_playable::Result<()> {
+    let opened = dir.map(|dir| -> motionvm_playable::Result<_> { roster::find(dir)?.open(dir) });
+    match opened {
+        Some(Ok(game)) => {
+            super::cli::start_config(game.as_ref(), LocalDateTime::default(), switches)?;
+            print!("{}", super::cli::game_usage(game.as_ref())?);
+        }
+        Some(Err(e)) => {
+            print!("{}", usage());
+            eprintln!("\n{e}");
+        }
+        None => print!("{}", usage()),
+    }
+    Ok(())
+}
+
+/// The launch inputs: the opened game's switches as the command line set
+/// them, checked before anything starts, and the local time, read here once
+/// for the whole run — the game's clock carries it on from there.
+fn configure(
+    game: &dyn Playable,
+    switches: &[String],
+) -> motionvm_playable::Result<motionvm_playable::StartConfig> {
+    let mut config = super::cli::start_config(game, LocalDateTime::default(), switches)?;
+    let now = jiff::ZonedDateTime::now();
+    config.local_time = LocalDateTime::from_ymd_hms_nano(
+        u16::try_from(now.year())?,
+        u8::try_from(now.month())?,
+        u8::try_from(now.day())?,
+        u8::try_from(now.hour())?,
+        u8::try_from(now.minute())?,
+        u8::try_from(now.second())?,
+        u32::try_from(now.subsec_nanosecond())?,
+    )?;
+    Ok(config)
 }
 
 /// A scroll offset in pixels, folded to lines at sixteen to the line — the
@@ -215,34 +232,6 @@ fn coord(n: u32) -> i32 {
 fn lines(pixels: f64) -> f32 {
     (pixels / 16.0) as f32
 }
-
-/// The pace to fall back on for a frame the game wants no wait after.
-///
-/// `frame_duration` answering `None` is the game's "do not wait at all", and
-/// free-running the loop on it would burn a core for pictures no display
-/// shows. Every game this tree ships asks for a real duration from its first
-/// frame on, so the value only matters as a guard — and it matches the pace
-/// those games ask for anyway, which keeps the guard invisible if it is ever
-/// reached.
-const FRAME: Duration = Duration::from_nanos(1_000_000_000 / 25);
-
-/// The shortest a presented picture is allowed to last.
-///
-/// During a curtain the game's clock runs a band at a time — down to 5 ms on
-/// the title screen, two hundred pictures a second. The original could afford
-/// that: its present was a write to VGA memory. Here every present walks the
-/// whole physical window, and no display shows two hundred pictures a second
-/// anyway; 120 is the fastest panel this runs on. So [`App::tick`] gathers
-/// steps until they add up to at least this before presenting. The fade's
-/// wall-clock pace is untouched — it just arrives in pictures a screen can
-/// actually show.
-///
-/// A threshold, not a rounding: a game whose every step lasts a hair less
-/// than this is shown two steps to a picture, at half its own picture rate,
-/// with its pace unchanged. Rounding to the nearer sum instead would show
-/// such steps one by one, and would also stop pairing a curtain band a
-/// little over two thirds of this, which a shipped game has.
-const MIN_PRESENT: Duration = Duration::from_nanos(1_000_000_000 / 120);
 
 struct App {
     game: Box<dyn Playable>,
@@ -256,7 +245,10 @@ struct App {
     aspect: motionvm_playable::PixelAspect,
     window: Option<Rc<Window>>,
     surface: Option<softbuffer::Surface<Rc<Window>, Rc<Window>>>,
-    next_frame: Instant,
+    /// When the next batch is due; `None` until the first. The game's time
+    /// starts with its first batch, not with the program: the moments spent
+    /// opening the window and the device are not lateness to make up.
+    next_frame: Option<Instant>,
     /// Which modifiers are down, kept from winit's own modifiers event and
     /// handed to the game on each press inside its [`motionvm_playable::KeyPress`].
     mods: ModifiersState,
@@ -264,9 +256,10 @@ struct App {
     cursor: (i32, i32),
     /// Whether the frame clock is held, so a shot can be compared at leisure.
     paused: bool,
-    /// How many frames have been stepped, printed with a shot so two captures
-    /// can be shown to be the same moment.
-    frames: u64,
+    /// How many steps have run, printed with a shot so two captures can be
+    /// shown to be the same moment.
+    steps: u64,
+    pacer: pacing::Pacer,
     /// Where F12 writes: under the platform data directory, printed with every
     /// shot, because a path the player cannot see is one they cannot find.
     shot: PathBuf,
@@ -277,11 +270,16 @@ struct App {
     /// palette — almost all of them — pays a 768-byte compare instead of a
     /// rebuild.
     lut_palette: Option<motionvm_playable::Palette>,
+    /// The indices last presented, beside [`App::lut_palette`]: what a step's
+    /// picture is compared against to tell whether presenting it again
+    /// would show anything new.
+    shown: Vec<u8>,
     /// Where a frame's time goes, when `MOTIONVM_PERF` asks to be told.
     perf: Option<Perf>,
     /// Holds the audio stream open. Dropping it stops the music, so it lives
     /// here even though nothing ever reads it.
     _audio: Option<sound::Sound>,
+    pcm: super::pcm::Queue,
     /// Why the run stopped short, once something inside the event loop has
     /// stopped it. The loop can only be left, not left with an error, so the
     /// reason waits here and [`run`] returns it — the player's dialog and the
@@ -463,6 +461,7 @@ impl ApplicationHandler for App {
                 // pause and overwrite the picture for as long as it is down.
                 if down && !event.repeat && event.physical_key == PhysicalKey::Code(KeyCode::F12) {
                     self.paused = !self.paused;
+                    self.pcm.pause(self.paused);
                     let path = self.shot.as_path();
                     // The data directory need not exist yet: a player who has
                     // never saved has never caused it to be made.
@@ -472,10 +471,10 @@ impl ApplicationHandler for App {
                     let frame = self.game.frame();
                     match frame.pixels.write_png(path, frame.palette) {
                         Ok(()) => eprintln!(
-                            "wrote {} ({}), picture {}",
+                            "wrote {} ({}), step {}",
                             path.display(),
                             if self.paused { "held" } else { "running again" },
-                            self.frames
+                            self.steps
                         ),
                         Err(e) => eprintln!("could not write {}: {e}", path.display()),
                     }
@@ -493,17 +492,7 @@ impl ApplicationHandler for App {
                 // whether the buffer still has room for it, are the game's own
                 // affairs behind the contract.
                 let press = keys::press(event.physical_key, &event.logical_key, self.mods);
-                if down {
-                    self.game.key_down(&press);
-                } else {
-                    self.game.key_up(&press);
-                }
-                // The typed stream rides beside the keystroke: the whole
-                // string the layout and input method produced, where the
-                // press carries only its first character for the translator.
-                if down && let Some(text) = &event.text {
-                    self.game.text(text);
-                }
+                input::key(self.game.as_mut(), &press, down, event.text.as_deref());
             }
             // The window is scaled by a whole number and centered, so the
             // pointer has to be mapped back the same way `blit` maps the
@@ -512,20 +501,9 @@ impl ApplicationHandler for App {
             WindowEvent::CursorMoved { position, .. } => {
                 if let Some(w) = &self.window {
                     let size = w.inner_size();
-                    let (sx, sy) = scale_pair(self.size, self.aspect, size.width, size.height);
-                    let (ox, oy) = (
-                        (size.width.saturating_sub(self.size.0 * sx)) / 2,
-                        (size.height.saturating_sub(self.size.1 * sy)) / 2,
-                    );
-                    // Clamped to the picture: the pointer the engine draws
-                    // cannot leave it, and a hand in the black margin means
-                    // the edge, not a place outside the screen.
-                    self.cursor = (
-                        ((pixel(position.x) - coord(ox)) / coord(sx))
-                            .clamp(0, coord(self.size.0) - 1),
-                        ((pixel(position.y) - coord(oy)) / coord(sy))
-                            .clamp(0, coord(self.size.1) - 1),
-                    );
+                    let map = PointerMap::new(self.size, self.aspect, (size.width, size.height));
+                    let p = map.to_game(position.x, position.y);
+                    self.cursor = (p.x, p.y);
                     // The arrow is the engine's, so it only moves when a new
                     // picture is drawn — and waiting for the next frame put up
                     // to 40 ms between the hand and the pointer, which reads
@@ -568,13 +546,50 @@ impl ApplicationHandler for App {
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
         let now = Instant::now();
-        if now >= self.next_frame {
-            // Catching up frame by frame would make a stall turn into
-            // fast-forward, so a late frame just resets the clock.
+        let due = self.next_frame.unwrap_or(now);
+        if now >= due {
+            // The deadline is cumulative: a wake-up that arrives late is made
+            // up by the next batch instead of lost. The sound device plays in
+            // real time, so a simulation that dropped every wake-up's lateness
+            // would fall behind it and run the sound dry. A real stall is
+            // another matter — catching it up step by step would turn it into
+            // fast-forward — so lateness beyond a tenth of a second
+            // ([`pacing::SLACK`]) restarts the clock from now.
+            let base = if now.duration_since(due) > pacing::SLACK {
+                now
+            } else {
+                due
+            };
+            // Kept to the device's clock, which is the one the player hears.
             let spent = self.tick(event_loop);
-            self.next_frame = now + spent;
+            let spent = self.pcm.trim(spent);
+            let Some(deadline) = base.checked_add(spent) else {
+                self.stop(
+                    event_loop,
+                    "the game's wait exceeds the host clock range".into(),
+                );
+                return;
+            };
+            self.next_frame = Some(deadline);
         }
-        event_loop.set_control_flow(ControlFlow::WaitUntil(self.next_frame));
+        // All callbacks in this event batch have delivered their input. A
+        // current move has had its chance to supersede an older reset; no
+        // request is consumed during a partial callback or inside a step.
+        if let Some(window) = &self.window {
+            let size = window.inner_size();
+            let map = PointerMap::new(self.size, self.aspect, (size.width, size.height));
+            if let Err(e) = input::finish_pointer(self.game.as_mut(), &mut self.cursor, |p| {
+                let (x, y) = map.to_window(p);
+                window
+                    .set_cursor_position(winit::dpi::PhysicalPosition::new(x, y))
+                    .map_err(|e| format!("could not move the pointer: {e}"))
+            }) {
+                note(&e);
+            }
+        }
+        if let Some(due) = self.next_frame {
+            event_loop.set_control_flow(ControlFlow::WaitUntil(due));
+        }
     }
 }
 
@@ -586,85 +601,48 @@ impl App {
         event_loop.exit();
     }
 
-    /// One picture: let the game step — sometimes more than once — ask for a
-    /// repaint, and say how long the picture it left should stand on screen.
-    ///
-    /// More than once, because a step is not always a frame. During a curtain
-    /// the game's clock runs a band at a time, down to 5 ms on the title
-    /// screen, and presenting each band separately meant two hundred pictures
-    /// a second — which no display shows and which backed the whole event loop
-    /// up behind the presents. So steps are gathered until they are worth at
-    /// least [`MIN_PRESENT`] and shown together; the sum is returned and
-    /// becomes the wait, so the fade's wall-clock pace is unchanged by the
-    /// batching. Outside a curtain a step lasts 40 ms and the loop runs once,
-    /// so the batching costs nothing there.
+    /// One picture: a batch of steps — see [`pacing::batch`] — a repaint,
+    /// and how long the picture they left should stand on screen.
     fn tick(&mut self, event_loop: &ActiveEventLoop) -> Duration {
-        // No input is touched here: keystrokes and presses wait in the
-        // game's own latches, and each step takes its own — so held by F12,
-        // when nothing steps, both keep what was struck for the picture that
-        // runs next.
-
         // Held by F12: the picture stays put so it can be compared against
-        // the original at the same moment.
+        // the original at the same moment, and what was struck meanwhile
+        // waits in the game's latches for the step that runs next.
         if self.paused {
             self.draw();
-            return self.game.frame_duration().unwrap_or(FRAME);
+            return FRAME;
         }
-        let mut spent = Duration::ZERO;
         let began = Instant::now();
-        // Two bounds, and they answer different questions.
-        //
-        // `spent` is the game's own clock and decides when a picture is worth
-        // showing — that is the batching, and it is checked at the bottom of
-        // the loop.
-        //
-        // `STEPS` and `BUDGET` are the guards, and neither is a tuning knob.
-        // A bare step count would be a fade's band count in disguise — no
-        // shipped band is shorter than 5 ms, so two steps always reach
-        // `MIN_PRESENT`, and any small multiple of that is a number belonging
-        // to a family the window cannot name. A count on its own is also the
-        // wrong guard: a step that takes a long time in *wall-clock* — a
-        // location loading, a savegame written — would still run several of
-        // itself before the window drew anything or read an event. So the
-        // loop stops on either, and what it protects is the event loop's
-        // responsiveness rather than any property of a fade.
-        const STEPS: u32 = 64;
-        const BUDGET: Duration = Duration::from_millis(20);
-        for _ in 0..STEPS {
-            self.frames += 1;
-            if let Err(e) = self.game.step() {
-                // A missing word stops the game rather than limping on, on
-                // purpose: a silently skipped word is indistinguishable from a
-                // working one until something far downstream goes wrong.
-                self.stop(event_loop, format!("the game stopped: {e}"));
+        let result = match pacing::batch(
+            self.game.as_mut(),
+            &mut self.pcm,
+            &mut self.pacer,
+            &mut self.steps,
+            || began.elapsed(),
+        ) {
+            Ok(result) => result,
+            Err(e) => {
+                self.stop(event_loop, e);
                 return FRAME;
             }
-            // The game ended itself: `QUITANIM` stopped the main loop and
-            // `START` ran on through `ENDGAME`. That is the original's own way
-            // out, and it is a different thing from the window being closed.
-            if self.game.finished() {
-                event_loop.exit();
-                return FRAME;
-            }
-            // Asked after the step, because it is the picture the step left
-            // that stands for the answer: the wait the original spun after
-            // painting it. Asked before, a step that paints inside a word —
-            // a wipe's first ring, laid down before its first wait — would
-            // have its picture stand for the wait that belonged to the one
-            // before it, a whole frame or a half-second hold.
-            let lasts = self.game.frame_duration().unwrap_or(FRAME);
-            spent += lasts;
-            if spent >= MIN_PRESENT || began.elapsed() >= BUDGET {
-                break;
-            }
-            // A further step in the same picture is a round of the game's
-            // loop like any other: the keystroke and the button pulse it
-            // gets, it takes itself.
+        };
+        if result.finished {
+            event_loop.exit();
+            return FRAME;
         }
-        if let Some(window) = &self.window {
+        // Only a picture that moved is presented again. Most steps leave the
+        // picture as it was — the ones that carry a long wait's sound in
+        // pieces always do — and a present walks the whole window, so asking
+        // for one per step would cost the window several times what the game
+        // does. A resize or a moving pointer asks for its own.
+        let frame = self.game.frame();
+        let moved =
+            frame.pixels.pixels != self.shown || self.lut_palette.as_ref() != Some(frame.palette);
+        if let Some(window) = &self.window
+            && moved
+        {
             window.request_redraw();
         }
-        spent
+        result.spent
     }
 }
 
@@ -710,6 +688,7 @@ impl App {
             self.aspect,
         );
         let _ = out.present();
+        self.shown.clone_from(&pixels.pixels);
 
         if let (Some(perf), Some(t0), Some(t1)) = (self.perf.as_mut(), started, rendered) {
             let scale = scale_pair(self.size, self.aspect, size.width, size.height);

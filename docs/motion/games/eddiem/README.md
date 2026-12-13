@@ -49,7 +49,7 @@ guest who converses with dolphins, a former beer-advertisement face called
 Starkwort — and the prompts address the player as *Sie* while the dialogue
 uses *Du*.
 
-Two small games sit inside it: a slide puzzle the scripts call the
+Two minigames sit inside it: a slide puzzle the scripts call the
 *STERN-Puzzle*, and a photograph to reassemble. And one puzzle reads the
 clock: asked whether today is *STERN-Tag*, the player types the current issue
 number, and the game works out from the machine's date what the number is

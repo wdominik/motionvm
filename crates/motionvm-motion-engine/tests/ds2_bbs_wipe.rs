@@ -167,7 +167,7 @@ fn clscr_takes_the_screen_away_one_row_at_a_time() {
     let wiped = wiped.unwrap_or_else(|| panic!("the screen never went dark: {seen:?}"));
 
     assert!(
-        seen.windows(2).all(|w| w[1] >= w[0]),
+        seen.array_windows::<2>().all(|w| w[1] >= w[0]),
         "the wipe gave a row back somewhere: {seen:?}"
     );
     // One row every three frames: `CLSCR` sets `_CWAIT` to 2 after each
@@ -181,7 +181,7 @@ fn clscr_takes_the_screen_away_one_row_at_a_time() {
     );
     // And it goes out a written row at a time rather than all at once: the
     // dark run from the top grows once per line the screen was showing.
-    let steps = seen.windows(2).filter(|w| w[1] > w[0]).count();
+    let steps = seen.array_windows::<2>().filter(|w| w[1] > w[0]).count();
     assert_eq!(
         cell::count(steps),
         written,

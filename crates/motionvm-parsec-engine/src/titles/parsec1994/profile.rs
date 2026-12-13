@@ -379,7 +379,7 @@ fn inventory_rows(img: &Image, map: &LibraryMap) -> Result<Option<u8>> {
             let m = n.wrapping_neg();
             n.is_power_of_two() && has(give, &[0x04, m, 0x24, m])
         });
-    let by_item = give.windows(2).any(|w| w == [0x88, 0x16]);
+    let by_item = give.array_windows::<2>().any(|&w| w == [0x88, 0x16]);
     match (row, by_item) {
         (Some(n), false) => {
             let m = n.wrapping_neg();
@@ -441,8 +441,8 @@ impl SceneLookup {
             _ => return Err(no()),
         };
         let bounded = b
-            .windows(2)
-            .any(|w| w == [0x39, 0x87] || w == [0x39, 0xB7] || w == [0x3B, 0x36]);
+            .array_windows::<2>()
+            .any(|&w| w == [0x39, 0x87] || w == [0x39, 0xB7] || w == [0x3B, 0x36]);
         let falls_back = b
             .windows(7)
             .any(|w| w[..2] == [0xF7, 0x06] && w[4..] == [0x00, 0x01, 0x75]);
@@ -1359,8 +1359,8 @@ fn hover_off_forgets_hover(img: &Image, at: (u16, u16)) -> Result<bool> {
 fn task_start_tells_hook(img: &Image, at: (u16, u16)) -> Result<bool> {
     let b = body(img, at, 0x60, "the task start")?;
     let end = b
-        .windows(2)
-        .position(|w| w == [0x5D, 0xCB])
+        .array_windows::<2>()
+        .position(|&w| w == [0x5D, 0xCB])
         .filter(|_| b[..3] == [0x55, 0x8B, 0xEC])
         .ok_or_else(|| refused("the task start", at))?;
     Ok(b[..end].windows(4).any(|w| w == [0x6A, 0x0A, 0xFF, 0x1E]))
@@ -1746,8 +1746,8 @@ fn object_state(img: &Image, at: (u16, u16)) -> Result<ObjectState> {
 fn walk_to_node_remembers(img: &Image, at: (u16, u16)) -> Result<bool> {
     let b = body(img, at, 0x28, "the walk to a node")?;
     let i = b
-        .windows(3)
-        .position(|w| w == [0x83, 0xC4, 0x08])
+        .array_windows::<3>()
+        .position(|&w| w == [0x83, 0xC4, 0x08])
         .ok_or_else(|| refused("the walk to a node", at))?;
     let tail = &b[i + 3..];
     if tail.len() >= 10 && tail[..4] == [0x0B, 0xC0, 0x74, 0x04] && tail[4..6] == [0x89, 0x36] {
@@ -1768,8 +1768,8 @@ fn walk_to_node_remembers(img: &Image, at: (u16, u16)) -> Result<bool> {
 fn anim_checks_count(img: &Image, at: (u16, u16)) -> Result<bool> {
     let b = body(img, at, 0x60, "the animation start")?;
     let i = b
-        .windows(3)
-        .position(|w| w == [0x89, 0x56, 0xFC])
+        .array_windows::<3>()
+        .position(|&w| w == [0x89, 0x56, 0xFC])
         .ok_or_else(|| refused("the animation start", at))?;
     let tail = &b[i + 3..];
     if tail[..7] == [0x8B, 0x46, 0xFC, 0x0B, 0x46, 0xFE, 0x74] {
@@ -2253,8 +2253,8 @@ fn map_exits(img: &Image, map: &LibraryMap) -> Result<Option<MapExits>> {
     let kind = u16::from(b[t + 5]);
     let tail = &b[t..];
     let read = tail
-        .windows(3)
-        .position(|w| w == [0x26, 0x8A, 0x87])
+        .array_windows::<3>()
+        .position(|&w| w == [0x26, 0x8A, 0x87])
         .ok_or_else(refused_loader)?;
     let first = u16::from_le_bytes([tail[read + 3], tail[read + 4]]);
     let test = tail
@@ -2557,7 +2557,7 @@ fn status_inks(img: &Image, at: (u16, u16)) -> Result<StatusInks> {
 /// (`0x07EAD`) 8.
 fn inventory_window(img: &Image, at: (u16, u16)) -> Result<u16> {
     let b = body(img, at, 0xB5, "the item taken")?;
-    b.windows(3)
+    b.array_windows::<3>()
         .find(|w| w[0] == 0x05 && w[2] == 0 && w[1] != 0)
         .map(|w| u16::from(w[1]))
         .ok_or_else(|| refused("the item taken", at))
@@ -2670,10 +2670,10 @@ fn slot_style(img: &Image, at: (u16, u16)) -> Result<Option<SlotStyle>> {
     let what = "the slot resolver";
     let b = body(img, at, 0x200, what)?;
     let head = &b[..0x20];
-    if head.windows(3).any(|w| w == [0x25, 0x00, 0xF0]) {
+    if head.array_windows::<3>().any(|&w| w == [0x25, 0x00, 0xF0]) {
         return Ok(None);
     }
-    if !head.windows(3).any(|w| w == [0x83, 0xE3, 0x0F]) {
+    if !head.array_windows::<3>().any(|&w| w == [0x83, 0xE3, 0x0F]) {
         return Err(refused(what, at));
     }
     let base = usize::from(at.0) * 16;
@@ -2716,8 +2716,8 @@ fn slot_style(img: &Image, at: (u16, u16)) -> Result<Option<SlotStyle>> {
         // [bp+6]`.
         let miss = sw
             + b[sw..]
-                .windows(3)
-                .position(|w| w == [0xE2, 0xF3, 0xEB])
+                .array_windows::<3>()
+                .position(|&w| w == [0xE2, 0xF3, 0xEB])
                 .ok_or_else(|| refused(what, at))?;
         let join = (miss + 4)
             .checked_add_signed(isize::from(i8::from_le_bytes([b[miss + 3]])))
@@ -2878,8 +2878,8 @@ fn figure_first(img: &Image, at: (u16, u16)) -> Result<usize> {
     let loader = (w(5), w(3));
     let l = body(img, loader, 0x100, what)?;
     let end = l
-        .windows(3)
-        .position(|x| x == [0x5E, 0xC9, 0xCB])
+        .array_windows::<3>()
+        .position(|&x| x == [0x5E, 0xC9, 0xCB])
         .ok_or_else(|| refused(what, loader))?;
     match l.get(end.wrapping_sub(5)..end) {
         Some([0x83, 0x87, _, _, 4]) => Ok(1),
@@ -2975,7 +2975,7 @@ fn text_flags(img: &Image, scan: (u16, u16), query: (u16, u16)) -> Result<TextFl
         .any(|w| w[..2] == [0xF7, 0x06] && w[2..4] == word && w[4..] == mask);
     let quick_ok = flags.quick.is_none_or(|bit| {
         let m = (0x8000 | bit).to_le_bytes();
-        q.windows(3).any(|w| w[0] == 0x25 && w[1..] == m)
+        q.array_windows::<3>().any(|w| w[0] == 0x25 && w[1..] == m)
     });
     if tests && quick_ok {
         Ok(flags)

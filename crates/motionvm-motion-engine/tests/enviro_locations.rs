@@ -669,7 +669,7 @@ fn ending_the_tune_holds_the_room_change_for_half_a_second() {
                 "walk-out frame {frame}: {lit} lit pixels after the hold, not the first ring"
             );
         }
-        if about_half_a_second(game.frame_duration()) {
+        if about_half_a_second(game.frame_duration().map(|d| d.truncated())) {
             holds += 1;
             after_hold = true;
             assert_eq!(
@@ -736,9 +736,16 @@ fn a_room_change_paces_each_picture_by_the_wait_after_it() {
     let mut after_hold = false;
     for n in 1..=400 {
         game.set_input(2, 2, false, false, 0).expect("input");
+        let before_wait = game.frame_duration().expect("paced before step");
+        let before_counter = game.engine.master_ticks();
         game.step()
             .unwrap_or_else(|e| panic!("room-change frame {n} stopped: {e}"));
-        let lasts = game.frame_duration();
+        assert_eq!(
+            game.engine.master_ticks() - before_counter,
+            before_wait.units() / 1193,
+            "the step consumes the previous wait, not the one it is about to report"
+        );
+        let lasts = game.frame_duration().map(|d| d.truncated());
         let lit = lit_view(&mut game);
         if after_hold {
             after_hold = false;

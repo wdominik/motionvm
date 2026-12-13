@@ -4,8 +4,8 @@
 //! ([`Program`]). A title names its build, its title program and its own
 //! reading of `XP01`; the rest is the same for every title.
 
+use motionvm_playable::ExactDuration;
 use std::path::Path;
-use std::time::Duration;
 
 use motionvm_parsec_formats::Title;
 use motionvm_render::{Framebuffer, Palette};
@@ -227,9 +227,9 @@ impl<X: TitleProgram + Send> Runtime for Install<X> {
     /// program runs, a frame is a retrace of the screen, which is what its
     /// fades wait for — see [`super::title`]; so it is while the game's
     /// end plays.
-    fn frame_duration(&self) -> Duration {
+    fn frame_duration(&self) -> ExactDuration {
         if self.xp00.program.is_some() {
-            return Duration::from_nanos(super::title::frame_nanos());
+            return super::title::frame_duration();
         }
         self.game.tick_duration()
     }

@@ -173,8 +173,9 @@ stores them, looks up the year's first Thursday in `_SKAL`, adds the months out
 of `_MTABLE`, and divides by seven into an issue number, capped by `_JTABLE`.
 The tables cover 1993 to 2000 — eight entries, ninety-six months — and a date
 past them reads beyond the variables ([open questions](../../open-questions.md#motion-16-bit)).
-motionvm answers `GIVEDATE` with the UTC date; a suite fixes it
-([departures](../../departures.md#the-16-bit-machine)).
+`GIVEDATE` answers the local date, as DOS did: the window reads the time
+once at launch and the run's own clock carries it on from there, so a game
+played past midnight reaches the next issue. A suite pins the date instead.
 
 ### Three keyboard codes
 

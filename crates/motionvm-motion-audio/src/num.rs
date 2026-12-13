@@ -22,5 +22,5 @@ pub(crate) fn sample(v: i32) -> i16 {
 /// A song's signed header field as the unsigned word the driver's arithmetic
 /// takes it for: the same bits, sign-extended to 32.
 pub(crate) fn unsigned(v: i32) -> u32 {
-    u32::from_le_bytes(v.to_le_bytes())
+    v.cast_unsigned()
 }

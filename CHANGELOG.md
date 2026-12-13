@@ -6,6 +6,98 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-13
+
+**Crazy Circus plays, on adgames, a third engine family, and every game now
+renders its own sound and keeps the original's waits exactly.** Crazy Circus
+runs from its intro through its five chapters to the credits, held stretch
+by stretch against recordings of the original. Under all the games, the
+sound is made on the game's side as its time passes, and the pace follows
+the original's waits without rounding over any length of run. Savegames load
+as before: no layout changed.
+
+### Added
+
+- **Crazy Circus plays, on a third engine family, adgames.** The 1995
+  adventure that ad games made for the Deutscher Sparkassenverlag runs from
+  its intro through its five chapters to the credits, with the eight minigames
+  it launches, its music, sounds and voices, and its ten save slots in the
+  original's own files. Its texts, conversations and rooms' tables are read
+  out of `CRAZY.EXE` when the game opens. Its stretches are held against
+  recordings of the original along a chain of the original's own saves, and
+  the intro's music against a register capture. `motionvm-adgames-tools`
+  replays recorded input through the game without a window. Its pages are
+  under `docs/adgames/`.
+- **A game can offer options of its own**, each a `--flag` on the command
+  line; `motionvm GAMEDIR --help` lists them, and a flag the game does not
+  offer, or one given twice, is refused by name before the game starts.
+  Crazy Circus offers `--wahnsinn`, which passes the question from the
+  manual the way the original's own switch does.
+- **A list of every game the three families are known to have made**,
+  [The games and how far each plays](docs/games.md): the eleven motionvm
+  plays and five it does not yet, each with where it stands in motionvm,
+  how far it plays and what of it has been compared with the original,
+  and the titles that share a library or a sound system with the families
+  without being built on them. The README says how motionvm is made, with
+  the support of AI assistants under people's direction.
+- `motionvm-opl` takes a register write at once and renders one frame at
+  the chip's own rate, for a driver that keeps the chip's clock itself.
+
+### Changed
+
+- **The games render their own sound as their time passes.** Music and
+  effects are made step by step on the game's side and only carried to the
+  device, where before the device's callback pulled them, so what a game
+  plays no longer depends on whether a device is there or how it keeps
+  time. The sound is heard about 40 ms after its picture, the queue the
+  window keeps in front of the device. A game held by F12 holds its sound
+  too, and play resumes without the stretch that was queued.
+- **Pacing keeps to the original's waits exactly over any length of run.**
+  A game's waits cross to the window in its own units and are converted
+  without rounding, and a wake-up that comes late is made up by the next
+  one; only a stall longer than a tenth of a second is dropped rather than
+  caught up. Where the sound device's clock and the system's disagree, the
+  pace follows the device by those few parts in a million, so a long
+  session neither runs the sound dry nor piles it up.
+- **The games start from the local time.** The window reads it once at
+  launch, in the local time zone through `jiff`, its one new dependency,
+  and each game's own clock carries it on from there, past midnight
+  included; no engine reads a clock. Falsches Spiel mit Eddie M. now reads
+  the local date, as the original did from DOS, where before it read the
+  date in UTC.
+- **The family contract takes the sound, the waits and the start from the
+  game's side.** `start` and `step` render into a `PcmSink`, in place of
+  `open_music` and its `AudioSource`; a wait is an `ExactDuration`; a run's
+  start time, render rate and switch values arrive in a `StartConfig`. A
+  game can ask for the system pointer to follow its own, and a game whose
+  logic reads its own mixer names the one rate it is right at in
+  `preferred_audio_rate`, which the window converts to the device's.
+  `PcmClock` is the sample arithmetic a front door shares. [Writing an
+  engine family](docs/writing-a-family.md) covers all of it.
+- **Rust 1.97 is the minimum toolchain**, up from 1.88. The floor is now a
+  recent stable on purpose, so that the code can use the language and
+  library up to it; `rust-version`, `clippy.toml` and CI's `msrv` job name
+  the same version.
+- **`rfd` is at 0.18**, which the new floor admits; `jiff`, new in this
+  release, is at 1.1. `polling` stays at 3.11, since 3.12 still brings a
+  second `windows-link`, and winit at 0.30, whose only newer release is
+  still a pre-release.
+- **The lints are stricter.** Two dozen of clippy's guards against a kind of
+  mistake are denied — byte order taken from the machine, a case-sensitive
+  file-extension test, a time subtraction that can panic, a lock held
+  through a `match` among them — with rustc's `redundant_imports`, and
+  Cargo's own `unused_dependencies` from Cargo 1.100; an older Cargo passes
+  over it. The manifest gives each its reason.
+
+### Fixed
+
+- In the conversations of the 16-bit MOTION games, an answer of two lines
+  no longer has the next answer drawn over its second line. The menu
+  stacks each answer its own height below the one before, and that height
+  was measured on the text the same place had shown last — a spoken line,
+  or an answer of the menu before; it is now measured on the answer itself,
+  as the original measures it.
+
 ## [0.17.1] - 2026-12-12
 
 ### Changed
@@ -2079,7 +2171,8 @@ behaves as the engine did. See `docs/verification.md`.
   passed. CI runs formatting, lints, tests and documentation on Linux, macOS
   and Windows.
 
-[Unreleased]: https://github.com/wdominik/motionvm/compare/v0.17.1...HEAD
+[Unreleased]: https://github.com/wdominik/motionvm/compare/v0.18.0...HEAD
+[0.18.0]: https://github.com/wdominik/motionvm/releases/tag/v0.18.0
 [0.17.1]: https://github.com/wdominik/motionvm/releases/tag/v0.17.1
 [0.17.0]: https://github.com/wdominik/motionvm/releases/tag/v0.17.0
 [0.16.0]: https://github.com/wdominik/motionvm/releases/tag/v0.16.0

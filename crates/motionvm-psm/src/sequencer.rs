@@ -762,7 +762,7 @@ pub(crate) mod tests {
             }
         }
         assert!(
-            levels.windows(2).all(|w| w[1] <= w[0]),
+            levels.array_windows::<2>().all(|w| w[1] <= w[0]),
             "the attenuation only falls: {levels:x?}"
         );
         let full_at = full_at.expect("the fade reaches full");
@@ -896,7 +896,9 @@ pub(crate) mod tests {
         // (`0xb96`–`0xb9e`); then the fade is over.
         assert!(levels.len() > 3, "{levels:x?}");
         assert!(
-            levels.windows(2).all(|w| w[1] < w[0] || w[1] == 0),
+            levels
+                .array_windows::<2>()
+                .all(|w| w[1] < w[0] || w[1] == 0),
             "{levels:x?}"
         );
         assert_eq!(levels[levels.len() - 2..], [0, 0]);

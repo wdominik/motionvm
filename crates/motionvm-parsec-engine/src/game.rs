@@ -7,8 +7,8 @@
 //! a window, a test and a headless run without any of the three knowing
 //! about the others.
 
+use motionvm_playable::ExactDuration;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 
 use motionvm_parsec_formats::{Title, detect, find_ci};
 use motionvm_playable::{Button, Diagnostic, KeyPress, LocationRequest, PixelAspect, Size};
@@ -295,7 +295,7 @@ impl crate::Runtime for Game {
 
     /// How long a frame lasts: the game's answer, always one, since the
     /// game waits on a timer.
-    fn frame_duration(&self) -> Option<Duration> {
+    fn frame_duration(&self) -> Option<ExactDuration> {
         Some(self.inner.frame_duration())
     }
 

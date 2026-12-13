@@ -880,7 +880,7 @@ mod tests {
     }
 
     use super::*;
-    use motionvm_parsec_formats::rdv::{MoverRecord, WalkEdge, WalkGraph, WalkNode};
+    use motionvm_parsec_formats::rdv::{WalkEdge, WalkNode};
 
     fn node(x: u16, y: u16, id: i16, first_edge: u16) -> WalkNode {
         layered(x, y, id, first_edge, 0)

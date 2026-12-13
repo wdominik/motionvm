@@ -478,6 +478,19 @@ impl Engine {
         }
     }
 
+    /// Forgets how the current descriptor was last laid out, because what it
+    /// shows has just changed — `SDTXT` and `SDTB` do, natively or as words.
+    /// Until it is laid out again it measures as its resource text now
+    /// reads — never as the text it showed before, which
+    /// is what native code that sets a text and measures it straight away
+    /// would otherwise get (the original measures live, `05f1:177b`).
+    pub(crate) fn forget_layout(&mut self) {
+        if let Some(d) = self.descriptor_mut() {
+            let handle = d.handle;
+            self.laid_out.remove(&handle);
+        }
+    }
+
     /// What descriptor `d` shows, as last laid out — or the resource text as
     /// it stands where nothing has laid it out yet, which is every text of a
     /// build without insert slots and every text drawn by a test that has no

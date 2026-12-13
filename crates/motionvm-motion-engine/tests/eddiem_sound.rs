@@ -148,3 +148,21 @@ fn playsample_cuts_a_playing_tune_and_plays_the_block_when_the_wait_is_over() {
         ]
     );
 }
+
+/// The start time the front door hands over is the date `GIVEDATE` answers,
+/// a leap day included, until a suite pins another.
+#[test]
+fn givedate_reads_the_validated_local_start_date() {
+    use motionvm_motion_engine::titles::Driven;
+    use motionvm_playable::LocalDateTime;
+    let Some(dir) = gamedata_eddiem() else {
+        eprintln!("skipping: no Falsches Spiel mit Eddie M. gamedata directory");
+        return;
+    };
+    let mut game = titles::eddiem::open(&dir).unwrap();
+    game.set_start_time(LocalDateTime::from_ymd_hms_nano(2024, 2, 29, 0, 0, 0, 0).unwrap());
+    Driven::start(&mut game).unwrap();
+    assert_eq!(word16(&mut game, "GIVEDATE", &[]), [29, 2, 2024]);
+    game.engine.fix_date(13, 10, 1994);
+    assert_eq!(word16(&mut game, "GIVEDATE", &[]), [13, 10, 1994]);
+}

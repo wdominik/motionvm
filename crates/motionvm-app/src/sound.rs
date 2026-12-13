@@ -1,25 +1,10 @@
-//! Sound output: the device, the audio thread, and the seam they meet at.
-//!
-//! The window owns exactly the platform half: pick the default output device,
-//! build a stream for whatever sample format it settled on, and fan the
-//! source's interleaved stereo out to however many channels the device has.
-//! What plays into the stream is an [`AudioSource`] the game's family built —
-//! file reading, codecs and synthesis all live behind its `fill`, on the far
-//! side of the contract.
-//!
-//! **Nothing here is allowed to stop the game.** No device, no supported
-//! format, no driver: a line on stderr and play on in silence.
+//! Device output drains finished PCM only. Synthesis remains with the
+//! simulation even when this optional device cannot be opened.
 
+use crate::pcm::Drain;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-
-use crate::scale::wide;
-use motionvm_playable::AudioSource;
-
-/// The two sides of a frame mixed for one speaker: their mean, rounded toward
-/// zero.
-fn mono(left: i16, right: i16) -> i16 {
-    left.midpoint(right)
-}
+use motionvm_playable::AudioConfig;
+use std::num::NonZeroU32;
 
 /// Holds the stream open. Dropping it stops the music, so it has to live as
 /// long as the game does.
@@ -44,11 +29,6 @@ pub(crate) struct Output {
     device: cpal::Device,
     config: cpal::StreamConfig,
     format: cpal::SampleFormat,
-    /// The largest block this device says it will ask the callback for, in
-    /// frames. Read from the device rather than guessed, so the scratch
-    /// buffer is made once on the game thread and never grown on the audio
-    /// one.
-    most_frames: usize,
 }
 
 impl Output {
@@ -57,9 +37,59 @@ impl Output {
         usize::from(self.config.channels)
     }
 
-    /// The device's sample rate, which the game's music is built for.
+    /// The device's output rate, independent of the simulation render rate.
     pub(crate) fn rate(&self) -> u32 {
         self.config.sample_rate
+    }
+}
+
+/// The rate a run renders at when neither the family nor a device names one.
+const FALLBACK_RATE: NonZeroU32 = NonZeroU32::new(44_100).unwrap();
+
+/// Opens the output and fixes the render configuration from it: the family's
+/// own rate if it names one, the device's otherwise, so a family with no rate
+/// of its own is rendered straight at the device's and never resampled.
+///
+/// Whether a device exists changes only where the finished PCM goes, never
+/// how the game advances: without one, the game still renders every sample
+/// and the queue discards them. Silence is no reason to stop — the game is
+/// playable without it — so a missing device is a line on stderr.
+pub(crate) fn start(
+    preferred: Option<NonZeroU32>,
+    quiet: bool,
+) -> (AudioConfig, crate::pcm::Queue, Option<Sound>) {
+    let out = if quiet {
+        None
+    } else {
+        output()
+            .inspect_err(|e| super::note(&format!("sound is off: {e}")))
+            .ok()
+    };
+    let render_rate = preferred
+        .or_else(|| out.as_ref().and_then(|o| NonZeroU32::new(o.rate())))
+        .unwrap_or(FALLBACK_RATE);
+    // A hundredth of a second of sound per step at most: short enough to keep
+    // the queue near its prefill, long enough not to step for nothing.
+    let config = AudioConfig {
+        render_rate,
+        quantum_frames: NonZeroU32::new(render_rate.get().div_ceil(100)).unwrap_or(NonZeroU32::MIN),
+    };
+    if std::env::var_os("MOTIONVM_PERF").is_some() {
+        super::note(&format!(
+            "audio: {} Hz render, {} frames quantum",
+            config.render_rate, config.quantum_frames
+        ));
+    }
+    let Some(out) = out else {
+        return (config, crate::pcm::Queue::default(), None);
+    };
+    let (queue, drain) = crate::pcm::Queue::new(render_rate.get(), out.rate());
+    match spawn(&out, drain) {
+        Ok(sound) => (config, queue, Some(sound)),
+        Err(e) => {
+            super::note(&format!("sound is off: {e}"));
+            (config, crate::pcm::Queue::default(), None)
+        }
     }
 }
 
@@ -72,46 +102,24 @@ pub(crate) fn output() -> Result<Output, String> {
         .default_output_config()
         .map_err(|e| format!("no output format: {e}"))?;
     let format = supported.sample_format();
-    // The largest block this device will ever ask for, so the scratch buffer
-    // can be made once and never grown on the audio thread. A device that
-    // will not say gets a generous guess; the callback checks either way,
-    // because a resize is far better than a panic and the check costs a
-    // comparison.
-    let most_frames = match supported.buffer_size() {
-        cpal::SupportedBufferSize::Range { max, .. } => wide(*max),
-        cpal::SupportedBufferSize::Unknown => 8192,
-    };
     let config: cpal::StreamConfig = supported.into();
     Ok(Output {
         device,
         config,
         format,
-        most_frames,
     })
 }
 
 /// Builds and starts the stream for whichever sample format the device
 /// settled on, wraps it in the guard that keeps it alive, and reports what
 /// the device settled on.
-pub(crate) fn spawn(out: &Output, source: Box<dyn AudioSource>) -> Result<Sound, String> {
+pub(crate) fn spawn(out: &Output, source: Drain) -> Result<Sound, String> {
     let (channels, rate) = (out.channels(), out.rate());
     let stream = match out.format {
-        cpal::SampleFormat::F32 => build(
-            &out.device,
-            out.config,
-            out.most_frames,
-            source,
-            channels,
-            |s| f32::from(s) / 32768.0,
-        ),
-        cpal::SampleFormat::I16 => build(
-            &out.device,
-            out.config,
-            out.most_frames,
-            source,
-            channels,
-            |s| s,
-        ),
+        cpal::SampleFormat::F32 => build(&out.device, out.config, source, channels, |s| {
+            f32::from(s) / 32768.0
+        }),
+        cpal::SampleFormat::I16 => build(&out.device, out.config, source, channels, |s| s),
         other => return Err(format!("unsupported sample format {other:?}")),
     }?;
     stream
@@ -121,54 +129,23 @@ pub(crate) fn spawn(out: &Output, source: Box<dyn AudioSource>) -> Result<Sound,
     Ok(Sound { _stream: stream })
 }
 
-/// One builder for both sample formats: the synthesis is identical, only the
+/// One builder for both sample formats: PCM consumption is identical, only the
 /// last step out of `i16` differs.
 fn build<T>(
     device: &cpal::Device,
     config: cpal::StreamConfig,
-    most_frames: usize,
-    mut source: Box<dyn AudioSource>,
+    mut source: Drain,
     channels: usize,
     convert: fn(i16) -> T,
 ) -> Result<cpal::Stream, String>
 where
     T: cpal::SizedSample + Send + 'static,
 {
-    // Made here, on the game thread, at the size the device said it would
-    // ask for. The check below stays as a guard rather than as the plan: a
-    // device that asks for more than it declared gets one resize instead of a
-    // panic, and it has never happened.
-    let mut stereo = vec![0i16; most_frames * 2];
     device
         .build_output_stream(
             config,
             move |data: &mut [T], _: &cpal::OutputCallbackInfo| {
-                let frames = data.len() / channels.max(1);
-                if stereo.len() < frames * 2 {
-                    stereo.resize(frames * 2, 0);
-                }
-                source.fill(&mut stereo[..frames * 2]);
-                for (frame, out) in stereo
-                    .as_chunks::<2>()
-                    .0
-                    .iter()
-                    .zip(data.chunks_mut(channels.max(1)))
-                {
-                    match out.len() {
-                        // One speaker gets the two sides mixed rather than the
-                        // left one only — a hard-panned voice would otherwise
-                        // vanish.
-                        1 => out[0] = convert(mono(frame[0], frame[1])),
-                        _ => {
-                            out[0] = convert(frame[0]);
-                            out[1] = convert(frame[1]);
-                            // Anything past the second is not ours to fill.
-                            for extra in &mut out[2..] {
-                                *extra = convert(0);
-                            }
-                        }
-                    }
-                }
+                source.fill(data, channels, convert);
             },
             |e| eprintln!("sound: {e}"),
             None,

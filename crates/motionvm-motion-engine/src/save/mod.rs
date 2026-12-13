@@ -199,8 +199,8 @@ mod tests {
             current: Some(2),
             screen: Some(1),
             pointer_shows: 1,
-            dialog_offset: 3,
-            dialog_return: 4,
+            dialogue_offset: 3,
+            dialogue_return: 4,
             palette: [5; 768],
             screens: vec![ScreenState {
                 handle: 1,
@@ -241,8 +241,8 @@ mod tests {
         assert_eq!(after.screen, before.screen);
         assert_eq!(after.pointer_shows, before.pointer_shows);
         assert_eq!(
-            (after.dialog_offset, after.dialog_return),
-            (before.dialog_offset, before.dialog_return)
+            (after.dialogue_offset, after.dialogue_return),
+            (before.dialogue_offset, before.dialogue_return)
         );
         assert_eq!(after.palette, before.palette);
         assert_eq!(after.flips, before.flips);

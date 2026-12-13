@@ -253,7 +253,7 @@ pub(crate) fn pair(high: u16, low: u16) -> u64 {
 /// A 16-bit word read signed: the same bits, as the original's signed
 /// arithmetic takes them.
 pub(crate) fn sign16(word: u16) -> i16 {
-    i16::from_le_bytes(word.to_le_bytes())
+    word.cast_signed()
 }
 
 /// Decodes a NUL-terminated CP437 byte string into a Rust `String`.

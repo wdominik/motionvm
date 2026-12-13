@@ -224,13 +224,13 @@ pub fn placeholder_count(img: &Image, ds: u16) -> Option<u8> {
     let mut found = None;
     let mut at = img.header_len();
     while let Some(hit) = data.get(at..).and_then(|d| {
-        d.windows(2)
-            .position(|w| w == mentions)
+        d.array_windows::<2>()
+            .position(|&w| w == mentions)
             .and_then(|p| at.checked_add(p))
     }) {
         at = hit.saturating_add(1);
         let window = reach(data, hit, REACH)?;
-        if let Some(p) = window.windows(2).position(|w| w == CMP_SI) {
+        if let Some(p) = window.array_windows::<2>().position(|&w| w == CMP_SI) {
             // Two mentions with a bound behind them would leave which loop is
             // meant to a guess, and a guessed ordinal base is a wrong one.
             if found.is_some() {

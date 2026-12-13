@@ -82,6 +82,7 @@ pub trait Player {
     /// Renders the next samples, running the sequencer as their time passes.
     ///
     /// Interleaved stereo, two `i16` per frame. Allocation-free by
-    /// construction, because this is what an audio callback calls.
+    /// construction: it is called a few hundred samples at a time for as
+    /// long as the game runs, and stays fit for an audio callback.
     fn fill(&mut self, out: &mut [i16]);
 }

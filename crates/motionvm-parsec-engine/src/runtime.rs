@@ -11,8 +11,8 @@
 //! [`crate::Game`] is the implementation: the game a directory holds,
 //! behind the one face.
 
+use motionvm_playable::ExactDuration;
 use std::path::Path;
-use std::time::Duration;
 
 use motionvm_playable::{Button, Diagnostic, Frame, KeyPress, LocationRequest, PixelAspect, Size};
 
@@ -56,7 +56,7 @@ pub trait Runtime: Send {
     /// mean.
     fn frame(&mut self) -> Frame<'_>;
     /// How long the picture the last step left should stand on screen.
-    fn frame_duration(&self) -> Option<Duration>;
+    fn frame_duration(&self) -> Option<ExactDuration>;
     /// Where the music goes — installed by the front door before
     /// [`Runtime::start`].
     fn set_music(&mut self, sink: Box<dyn MusicSink>);

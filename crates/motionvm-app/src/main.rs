@@ -40,7 +40,12 @@ use std::path::PathBuf;
 
 mod app;
 mod cli;
+#[cfg(test)]
+mod contract_tests;
+mod input;
 mod keys;
+mod pacing;
+mod pcm;
 mod roster;
 mod scale;
 mod sound;

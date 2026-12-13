@@ -1,11 +1,12 @@
 # The architecture of motionvm
 
-motionvm virtualizes game engines. It ships two engine *families* today —
+motionvm virtualizes game engines. It ships three engine *families* today —
 MOTION, in a 16-bit and a 32-bit generation, the 16-bit one in five distinct
-builds and the 32-bit one in two, and PARSEC, in one generation,
-`parsec1994`, with the games on top of each — and holds each family apart
-from the window that plays it, and from the other family, the same way it
-holds the generations apart from each other.
+builds and the 32-bit one in two; PARSEC, in one generation, `parsec1994`;
+and adgames, ad games' 32-bit program for Crazy Circus — with the games on
+top of each, and holds each family apart from the window that plays it, and
+from the other families, the same way it holds the generations apart from
+each other.
 Family, generation, build and game are four different axes, and almost every
 decision in this tree is about keeping them apart.
 
@@ -26,7 +27,8 @@ The tree is two layers inside one workspace:
 - **A family** is a set of crates behind one implementation of the contract's
   `Family` trait. MOTION's set is the six `motionvm-motion-*` crates plus its
   front door, `motionvm-motion`, which is the crate a roster line points at;
-  PARSEC's is the four `motionvm-parsec-*` crates plus `motionvm-parsec`.
+  PARSEC's is the four `motionvm-parsec-*` crates plus `motionvm-parsec`,
+  and adgames's the four `motionvm-adgames-*` crates plus `motionvm-adgames`.
 
 Beside the two stand the **components** — `motionvm-opl` and
 `motionvm-psm` — which are neither: shared pieces a family may build on,
@@ -34,19 +36,19 @@ below.
 
 The layer is written in the name, not in a directory: a crate that exists for
 one family carries the family's name — `motionvm-motion-engine` — and an
-unprefixed `motionvm-*` name belongs to the neutral layer, unless the
-boundary test lists it as a **component**. A component is a rebuild of one
-piece the games ship that is no family's engine — a program the games
-carry as a file of its own, or the chip such a program writes to
-— rebuilt once, from that file. `motionvm-opl` and `motionvm-psm` are the
-two: the OPL3 every music stack here ends at, and the PSM 2 format and
-drivers, read out of `MUSADL.DRV` and the `DMA*.DRV` files rather than out
-of any engine — the one music system both families' games ship. A family may depend on a component; a component depends
-on no family and not on the window, and cites only the files it is rebuilt
-from; the neutral layer depends on none. Unprefixed names that would suit
-genuinely shared code (`motionvm-formats`, say) stay free for the day two
-families really share some; nothing is reserved by an empty placeholder.
-The `crates/` directory itself stays flat.
+unprefixed `motionvm-*` name belongs to the neutral layer, unless the boundary
+test lists it as a **component**. A component is a rebuild of one piece the
+games ship that is no family's engine — a program the games carry as a file of
+its own, or the chip such a program writes to — rebuilt once, from that file.
+`motionvm-opl` and `motionvm-psm` are the two: the OPL3 every music stack here
+ends at, and the PSM 2 format and drivers, read out of `MUSADL.DRV` and the
+`DMA*.DRV` files rather than out of any engine — the one music system the
+MOTION and the PARSEC games share. A family may depend on a component; a
+component depends on no family and not on the window, and cites only the files
+it is rebuilt from; the neutral layer depends on none. Unprefixed names that
+would suit genuinely shared code (`motionvm-formats`, say) stay free for the
+day two families really share some; nothing is reserved by an empty
+placeholder. The `crates/` directory itself stays flat.
 
 The two layers meet only at `motionvm-playable`, and the one sanctioned
 crossing above it is the window's roster: one manifest line and one file,
@@ -56,12 +58,12 @@ deeper. That is not a convention: the rig's boundary test
 fails on a dependency or a piece of family evidence on the wrong side of the
 line. `motionvm-render` and
 `motionvm-playable` compile with no family present, and each family
-compiles with no window and without the other; only the roster ties them
+compiles with no window and without the others; only the roster ties them
 together.
 
 ## The workspace
 
-Eighteen crates, dependencies pointing strictly downward.
+Twenty-three crates, dependencies pointing strictly downward.
 
 The neutral layer:
 
@@ -69,7 +71,7 @@ The neutral layer:
 |---|---|---|
 | `motionvm-render` | Indexed framebuffer, palettes and blits; a PNG reader that only the tools' `compare` uses | — |
 | `motionvm-playable` | The contract between the window and whatever engine it drives | `render` |
-| `motionvm-app` | The window: winit, softbuffer, cpal, and the roster of families | `playable`, `render`, `motion`, `parsec` |
+| `motionvm-app` | The window: winit, softbuffer, cpal, and the roster of families | `playable`, `render`, `motion`, `parsec`, `adgames` |
 
 The components:
 
@@ -100,13 +102,23 @@ The PARSEC family:
 | `motionvm-parsec-tools` | The CLI that reads and extracts the shipped formats | `formats`, `render`, `psm` |
 | `motionvm-parsec-testutil` | Test-data location and the reference digests, shared by every suite; not published | — |
 
+The adgames family:
+
+| Crate | Role | Depends on |
+|---|---|---|
+| `motionvm-adgames-formats` | Readers for the shipped archives, pictures, fonts, sounds and saves, and for the tables of the LE program images; std-only, zero dependencies | — |
+| `motionvm-adgames-engine` | The runtime: `CRAZY.EXE`'s program — its rooms, conversations, inventory and child programs — on the PC's timer, VGA and sound card, with its own mixer and FM driver | `formats`, `opl` |
+| `motionvm-adgames` | The family's front door: the engine's tick schedule and input behind the contract | `playable`, `engine` |
+| `motionvm-adgames-tools` | The CLI that replays recorded input without a window and writes down what the game did | `adgames`, `engine`, `formats`, `playable`, `render` |
+| `motionvm-adgames-testutil` | Test-data location and the reference digests, shared by every suite; not published | — |
+
 And outside both layers:
 
 | Crate | Role | Depends on |
 |---|---|---|
 | `motionvm-workspace-tests` | The rig: tests over the tree itself, the layer law above all; not published | — |
 
-Four absences in those tables are load-bearing:
+Five absences in those tables are load-bearing:
 
 - **`motionvm-motion-engine` does not depend on `motionvm-motion-audio`.** The
   seam is the engine's own `MusicSink`, two methods wide: the engine hands
@@ -119,6 +131,13 @@ Four absences in those tables are load-bearing:
   `Stop`, and the driver installed afresh between the two programs — with
   a song as the bytes the program hands the driver. `motionvm-parsec` pairs
   it with the component's player of the game's own `MUSADL.DRV`.
+- **`motionvm-adgames-engine` depends on neither `motionvm-playable` nor
+  `motionvm-render`.** It keeps the program's picture as the program does,
+  a column at a time with the DAC beside it, and its time as the PC's
+  hardware counts it; the front door is where that becomes a framebuffer,
+  an `ExactDuration` and finished sound. The engine mixes its own sound
+  because the program reads it back: what the game decides depends on when a sample
+  has finished, so the mixer is game state, not output.
 - **`motionvm-app` does not depend on `motionvm-motion-engine`.** The window
   drives a `Box<dyn Playable>` and holds a list of families; the only family
   crate it names is a front door, and only in `roster.rs`.
@@ -148,23 +167,35 @@ a family's: how it tells a generation, a build and a game apart is that
 family's decision, written in its own tree under `docs/`. Below the first
 section, what this page describes is MOTION's answer — one interpreter per
 generation, builds probed from the binary, a game an enum and a manifest
-over it — and PARSEC's, where it is another, is said beside it.
+over it — and PARSEC's and adgames's, where they are others, are said
+beside it.
 
 ### Family is a crate set and a contract
 
 A family is not a value the program switches on — there is no family enum
 anywhere. It is a set of crates behind one `Family` implementation: `name` for
 prose, `games` for the roster a window shows, `detect` to claim a directory by
-its file names, `open` for the game. Music is the opened game's own answer —
-`Playable::open_music` takes the device's rate and hands back the source the
-audio thread renders, or nothing for a game with nothing to play; how a song
-reaches that source never crosses. What crosses the contract is
+its file names, `open` for the game. What crosses the contract is
 deliberately platform-shaped: a `Framebuffer` and a `Palette`, a `KeyPress` as
-a keyboard reports one, samples for a device — never a format, a word, or a
-code an engine's scripts read. The window's usage text and its complaints
-about a wrong directory are built from the roster, so what the program plays
-is what its help names; the folder dialog itself asks for the game directory
-in one sentence.
+a keyboard reports one, finished sound — never a format, a word, or a code an
+engine's scripts read. The window's usage text and its complaints about a
+wrong directory are built from the roster, so what the program plays is what
+its help names; the folder dialog itself asks for the game directory in one
+sentence.
+
+A game keeps its own time, and the window only follows it. Each `step` runs
+the game on to its next wait and `frame_duration` answers that wait as an
+`ExactDuration` — the original's own units over a fixed denominator, nothing
+rounded — which the window converts to its clock exactly, carrying the
+fraction from one wait to the next. The game renders its sound as that time
+passes and hands the finished frames to a `PcmSink`; the window queues them
+for the device and nothing more, so a game decides the same things with a
+device, without one, and in a headless run. What else a run is fixed by
+arrives once, in `StartConfig`: the civil time its clock starts at, the
+render rate, and the values of the launch switches the opened game declares,
+which become the window's `--flags` without the window naming a family.
+[Writing an engine family](docs/writing-a-family.md) is the contract read
+from a family's side, call by call.
 
 ### Generation is a type
 
@@ -280,6 +311,22 @@ transcribed. The boundary test holds the layout: the game's directory
 under `titles/` is named for its slug, and the only other directory there
 is the generation's.
 
+adgames has one program and one game, and no axis to tell apart yet: the
+engine crate *is* Crazy Circus's program. It is laid out the way the program
+is — a module per room under `locations/`, a module per child program under
+`children/` together with the input and the loading the five share, the
+presentation loops (intro, chapter cards, the evidence boards, the ending)
+beside them — with `Game` and the routines its rooms share under `game/`, and
+the PC it runs on under `timing/`: the PIT, the VGA's beam and the sound
+driver's timer, advanced on one exact clock. The program's tables, texts and
+dialogue records are read out of the LE image when the game opens, never
+transcribed. The engine adds the one thing the original never had to: a tick
+schedule that stops anywhere the front door asks and resumes exactly, so that
+one `step` can be as long as a sound buffer and still change nothing the game
+does. A second title on the same program would make its build a type of its
+own, as PARSEC's titles are; until there is one, a type with one value would
+be ceremony.
+
 ## The seams
 
 | Seam | Where | Separates |
@@ -287,11 +334,14 @@ is the generation's.
 | `Family` | `motionvm-playable` | the window from the very idea of a particular engine: a roster line is all a family is, from the outside |
 | `Playable` | `motionvm-playable` | the window from the engine — and the engine stays out of reach, so a window cannot move the game's state and produce a picture the original could not |
 | `KeyPress` | `motionvm-playable` | a key transition as a keyboard reports it — presses and releases both, the typed stream and the wheel beside them — from whatever an engine's scripts read out of one; the translation is the engine's |
-| `AudioSource` | `motionvm-playable` | the platform's device from the family's synthesis; samples come back over `Playable::open_music`, nothing else crosses |
-| `Driven` | `titles/mod.rs` | the front door from the engine: the family's own side of the contract, with `set_music` where the contract has `open_music` |
+| `PcmSink` | `motionvm-playable` | the game's synthesis from whatever plays it: finished frames go out as the game's time passes, nothing comes back, and the device never drives the game |
+| `Driven` | `titles/mod.rs` | the front door from the engine: the family's own side of the contract, with `set_music` where the front door pairs the engine with its player |
 | `MusicSink` | `motionvm-motion-engine`'s and `motionvm-parsec-engine`'s roots | the engine from the audio stack; bytes go over it, never a parsed song — family-internal, paired in the front door |
 | `Runtime` | `motionvm-parsec-engine`'s root | the PARSEC front door from the engine: the contract's shape, method for method, in the family's own trait |
 | `Api` | `motionvm-parsec-engine`'s `titles/` | a game's location logic from the engine routines it calls — the engine on one side, the logic traces' stand-in on the other |
+| `TickRun` | `motionvm-adgames-engine`'s `game/` | the program's timer tick from the steps the window cuts it into: a run stops at any time limit and resumes where it stopped |
+| `Child` | `motionvm-adgames-engine`'s `children/` | each of the five child programs from the session that runs it: one input, one retrace, one picture and palette, whichever program is behind it |
+| `SaveStorage` | `motionvm-adgames-engine`'s `save_storage.rs` | the program's save files from the disk: the front door's directory on one side, a test's memory on the other |
 | `Machine` / `Host<M>` / `AddressSpace` | `motionvm-motion-forth`'s root | the engine from either machine |
 | `Generation` | `titles/mod.rs` | one family-internal answer — which container, savegame layout and music stack — off the roster's total match |
 | `Resources` | `resources.rs` | the only place engine code knows which container format is open |
@@ -395,10 +445,6 @@ tense, because the cost is still there.
   cannot fail and a few allocations saved on a cold path, at the cost of the
   tail of the report; and it is not what keeps the machine `Send` and not
   `Sync` — the music sink is `Send` alone (`m32/mod.rs`).
-- **Handing a finished song back to the game thread.** The old song is
-  dropped on the audio thread when a new one arrives. A second channel would
-  avoid even that free, for a location change that happens every few
-  minutes; more machinery than the problem is worth (`motionvm-motion/src/music.rs`).
 - **A generation enum that selects behavior.** Sixteen of the twenty-two
   capabilities are two-valued functions of "is this the 16-bit engine" today
   and could be folded into `Generation`. Each was measured separately, six
@@ -433,16 +479,16 @@ no engine code changes, which is the point of the manifests.
 **A further engine family** is a crate set of its own, named
 `motionvm-<family>-*`, behind one `Family` implementation in its front door
 `motionvm-<family>`. It implements `Playable` for its games, translates the
-contract's `KeyPress` into whatever its scripts read, and answers `open_music`
-or plays silently. The platform changes by one roster line and the two
-manifest lines that let it compile (`[workspace.dependencies]` and the
-window's own) — usage text, complaints and the window's behavior follow from
-the trait — plus the
-family's line in the boundary test's list, its own test rig and data plumbing,
-and its own trees under `docs/`. The roster asks every family and needs no
-revisiting for a further one: a directory no family claims is answered with
-what every game of every family needs, and one that two families claim is
-refused, naming both, rather than opened by whichever is listed first.
+contract's `KeyPress` into whatever its scripts read, and renders its sound
+into the `PcmSink` as its time passes, whether or not anything plays it. The
+platform changes by one roster line and the two manifest lines that let it
+compile (`[workspace.dependencies]` and the window's own) — usage text,
+complaints and the window's behavior follow from the trait — plus the family's
+line in the boundary test's list, its own test rig and data plumbing, and its
+own trees under `docs/`. The roster asks every family and needs no revisiting
+for a further one: a directory no family claims is answered with what every
+game of every family needs, and one that two families claim is refused, naming
+both, rather than opened by whichever is listed first.
 
 ## Determinism is engineered
 
@@ -460,5 +506,6 @@ drawing code.
 - [`docs/README.md`](docs/README.md) — the map of the original engines'
   documentation, one tree per family, written as a specification
 - [`docs/motion/departures.md`](docs/motion/departures.md) and
-  [`docs/parsec/departures.md`](docs/parsec/departures.md) — every place
+  [`docs/parsec/departures.md`](docs/parsec/departures.md) and
+  [`docs/adgames/departures.md`](docs/adgames/departures.md) — every place
   this code knowingly does something else, and why

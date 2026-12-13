@@ -85,24 +85,25 @@ fn the_title_menu_is_heard_through_the_front_door() {
         eprintln!("skipping: no Dunkle Schatten gamedata directory");
         return;
     };
-    let rate = 44_100;
     let mut game = PARSEC.open(&dir).expect("open");
-    let mut source = game
-        .open_music(rate)
-        .expect("the music comes up")
-        .expect("a game with music");
-    game.start().expect("start");
+    struct Peak(u16);
+    impl motionvm_playable::PcmSink for Peak {
+        fn write(&mut self, frames: &[[i16; 2]]) {
+            for sample in frames.iter().flatten() {
+                self.0 = self.0.max(sample.unsigned_abs());
+            }
+        }
+    }
+    let mut peak = Peak(0);
+    game.start(&motionvm_playable::StartConfig::default(), &mut peak)
+        .expect("start");
     // A click skips the intro to the menu.
     game.button(Button::Left, true);
     game.button(Button::Left, false);
-    let mut buf = vec![0i16; 2 * 4410];
-    let mut peak = 0;
     for _ in 0..600 {
-        game.step().expect("a step");
-        source.fill(&mut buf);
-        peak = peak.max(buf.iter().map(|s| s.unsigned_abs()).max().unwrap_or(0));
+        game.step(&mut peak).expect("a step");
     }
-    assert!(peak > 500, "the menu is all but silent: peak {peak}");
+    assert!(peak.0 > 500, "the menu is all but silent: peak {}", peak.0);
 }
 
 /// A copy without the music library still plays, and says why there is no
@@ -133,10 +134,14 @@ fn a_copy_without_the_music_library_says_why_sound_is_off() {
     let mut game = PARSEC
         .open(&copy)
         .expect("the game opens without its music");
-    let Err(e) = game.open_music(44_100) else {
-        panic!("music without its library");
-    };
-    assert_eq!(e.to_string(), "RESOURCE/PSMP2L.DAT: not found");
+    game.start(&motionvm_playable::StartConfig::default(), &mut ())
+        .expect("still playable");
+    let notes = game.diagnostics();
+    let error = notes
+        .iter()
+        .find(|d| d.subject == "sound is off")
+        .expect("diagnostic");
+    assert_eq!(error.detail, "RESOURCE/PSMP2L.DAT: not found");
 }
 
 /// `DMABLAST.DRV`'s mixer as the game installs it: six effect channels, the

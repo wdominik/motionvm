@@ -37,7 +37,7 @@ The 200-series splits in two by what its words are named for. **201 to 218**
 are the story: they export the cast (`TOM`, `JENNY`, `MALTE`, `VICKY`,
 `MEISTER`, `LEHRER`, `REPORTER`, `BRINK`, `HILDE`, `KOLLEGE`), their walk
 sets (`W1`–`W5`), dialogue tables (`_DTABLE1`, `_DTABLE2`) and each a
-`LTMANAGER`. **220 to 239** are the twenty mini-games, and they export a
+`LTMANAGER`. **220 to 239** are the twenty minigames, and they export a
 clock and a score (`_TIME`, `_SCORE`), the game's own state (`_CARDS`,
 `_UCARDS`, `_QUEST`, `_TDIGIT`, `_KLAMMER`, `_HEIGHT`, `_STRNGTH`, …) and a
 score display (`_GDISP`, `_GSCO`, `_SCORESTAT`, `_BLINKSTAT`), and no

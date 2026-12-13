@@ -38,6 +38,11 @@
 //! drivers of the time are for. `write_register_buffered` models that delay instead
 //! of applying everything instantly, which is what the hardware does and what
 //! the sound of a dense passage depends on.
+//!
+//! A driver that keeps its own native clock instead — one that places every
+//! write between two frames at [`Chip::NATIVE_RATE`] and resamples on its
+//! host's timer — writes with [`Chip::write_now`] and pulls frames with
+//! [`Chip::native_frame`]: the spacing is then already in the schedule.
 
 /// One write to the chip.
 ///
@@ -110,6 +115,27 @@ impl Chip {
     /// on it — see the note at the top of this module.
     pub fn write(&mut self, w: Write) {
         self.chip.write_register_buffered(w.address(), w.value);
+    }
+
+    /// Sends one register write to the chip at once, without the settling
+    /// time [`write`](Self::write) models.
+    ///
+    /// For a driver that runs the chip at [`NATIVE_RATE`](Self::NATIVE_RATE)
+    /// itself and places its writes between native frames: there the spacing
+    /// between two writes is the driver's to keep, not the chip's to add.
+    pub fn write_now(&mut self, w: Write) {
+        self.chip.write_register(w.address(), w.value);
+    }
+
+    /// One stereo frame at [`NATIVE_RATE`](Self::NATIVE_RATE), whatever rate
+    /// the chip was made with: the core's own output, with no resampling in
+    /// between. The driver that asks for frames this way resamples them
+    /// itself, on its host's clock.
+    pub fn native_frame(&mut self) -> [i16; 2] {
+        let mut frame = [0; 2];
+        // The only error the core reports is a buffer under two samples.
+        let _ = self.chip.generate(&mut frame);
+        frame
     }
 
     /// Fills `out` with interleaved stereo frames. `out.len()` must be even.

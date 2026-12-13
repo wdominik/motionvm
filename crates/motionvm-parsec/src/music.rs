@@ -1,31 +1,31 @@
-//! The family's sound, joined up for a platform: a sink for the game, a
-//! source for the audio thread, and the channel between them.
+//! The family's sound, joined up for the front door: a sink for the game, a
+//! renderer for the front door's steps, and the channel between them.
 //!
 //! ```text
-//! game thread                            audio thread
-//!   Runtime ─ MusicSink ─── mpsc ────▶  Player::fill
-//!             Plx, Sample, Mdh here      nothing but arithmetic
+//!   Runtime ─ MusicSink ─── mpsc ────▶  Renderer::fill
+//!             Plx, Sample, Mdh here      commands applied, then synthesis
 //! ```
 //!
 //! The game asks its drivers for something in the drivers' own entries: a
 //! song arrives as the bare `PLX` section the program hands the Ad Lib
 //! driver, a song's digital part as the module the DAC path assembles, an
-//! effect as its `SM8` block. Reading them means checking and allocating,
-//! which belongs on the game thread, so the sink does it and sends the
-//! finished pieces across. The drivers are the game's own `MUSADL.DRV` and
-//! `DMABLAST.DRV`, both played by
-//! `motionvm_psm`'s [`Player`] on the audio thread. Every sample and every
-//! song's digital part is read once and kept by the sink for the session,
-//! so a mixer channel letting go of one never frees it on the audio thread.
+//! effect as its `SM8` block. The sink reads them and sends the finished
+//! pieces across. The drivers are the game's own `MUSADL.DRV` and
+//! `DMABLAST.DRV`, both played by `motionvm_psm`'s [`Player`]. Every sample
+//! and every song's digital part is read once and kept by the sink for the
+//! session. Both ends live on the game's own thread; the channel is what lets
+//! the runtime own its sink and the front door own the player without either
+//! borrowing the other.
 //!
-//! **Time.** The game asks for an effect on its own thread, a step at a
-//! time, and the audio thread takes what was asked at the start of its next
-//! buffer, before it renders a frame of it — the music's calls the same
-//! way. From there the mixer's own clock decides when it is heard: a play
-//! into a standing mixer is heard from the first frame of that buffer, a
-//! play into a running one from the first byte of the block after the
-//! next, 128 to 256 DMA bytes (6.1 to 12.3 ms) on, as the driver's double
-//! buffer has it. Nothing comes back from the audio thread: what the game
+//! **Time.** The front door renders the samples each of the game's waits
+//! covers as it steps — see
+//! [`PcmClock::advance`](motionvm_playable::PcmClock::advance) — and a fill
+//! applies every command waiting before it renders, so whatever a step asks
+//! for is taken at the first sample after it. From there the mixer's own
+//! clock decides when it is heard: a play into a standing mixer is heard from
+//! that sample, a play into a running one from the first byte of the block
+//! after the next, 128 to 256 DMA bytes (6.1 to 12.3 ms) on, as the driver's
+//! double buffer has it. Nothing comes back from the player: what the game
 //! does never depends on what the mixer did.
 //!
 //! The player starts a tick of the music driver every `period` PIT cycles,
@@ -38,13 +38,21 @@
 //! writes and their order are the same.
 
 use motionvm_parsec_engine::MusicSink;
-use motionvm_playable::{AudioSource, Result};
+use motionvm_playable::Result;
 use motionvm_psm::{Cue, Mdh, Player, Plx, Sample};
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
-/// What crosses from the game thread to the audio one. A song is boxed
+/// The player as the front door sees it: one call that brings it up to date
+/// and renders the next stretch.
+pub(crate) trait Renderer: Send {
+    /// Applies the commands waiting, then renders exactly `out.len() / 2`
+    /// stereo frames into `out`, interleaved.
+    fn fill(&mut self, out: &mut [i16]);
+}
+
+/// What crosses from the engine to the player. A song is boxed
 /// because it is far larger than the rest.
 enum Command {
     Play(Box<Cue>),
@@ -59,7 +67,7 @@ enum Command {
     Digital(Option<Arc<motionvm_psm::Music>>),
 }
 
-/// The audio thread's side: drain the command channel, then render.
+/// The front door's player: drain the command channel, then render.
 struct Backend {
     player: Player,
     /// `DMABLAST.DRV`, when the game has it: what an install reads.
@@ -67,7 +75,7 @@ struct Backend {
     rx: Receiver<Command>,
 }
 
-impl AudioSource for Backend {
+impl Renderer for Backend {
     fn fill(&mut self, out: &mut [i16]) {
         while let Ok(command) = self.rx.try_recv() {
             match command {
@@ -205,17 +213,16 @@ impl MusicSink for Music {
     }
 }
 
-/// The sound at the device rate the platform learned, through the driver
-/// files the game ships — the Ad Lib driver and the digital one: a source
-/// for the audio thread and a sink for the game, already joined. The digital
-/// driver is checked here, so a file that will not read turns sound off with
-/// its reason rather than failing later on the audio thread; the game's init
-/// installs it.
+/// The sound rendered at `rate`, through the driver files the game ships —
+/// the Ad Lib driver and the digital one: a renderer for the front door and
+/// a sink for the game, already joined. The digital driver is checked here,
+/// so a file that will not read turns sound off with its reason rather than
+/// failing later, mid-step; the game's init installs it.
 pub(crate) fn open_music(
     driver: &[u8],
     dac: Option<Vec<u8>>,
     rate: u32,
-) -> Result<(Box<dyn AudioSource>, Box<dyn MusicSink>)> {
+) -> Result<(Box<dyn Renderer>, Box<dyn MusicSink>)> {
     let player =
         Player::new(rate, driver).map_err(|e| format!("the Ad Lib driver did not come up: {e}"))?;
     if let Some(file) = &dac {
@@ -253,7 +260,7 @@ mod tests {
     }
 
     /// Renders `frames` frames and answers the loudest sample.
-    fn peak(source: &mut dyn AudioSource, frames: usize) -> u16 {
+    fn peak(source: &mut dyn Renderer, frames: usize) -> u16 {
         let mut buf = vec![0i16; 2 * frames];
         source.fill(&mut buf);
         buf.iter().map(|s| s.unsigned_abs()).max().unwrap_or(0)
@@ -339,5 +346,86 @@ mod tests {
         };
         let (once, again) = (after_one_pass(0), after_one_pass(4));
         assert!(again > once + 1000, "once {once}, with four more {again}");
+    }
+
+    /// One command and sample plan, rendered whole and in a front door's
+    /// quanta, with every driver entry and the digital voices exercised:
+    /// partitioning the output must not shift a command or change a sample.
+    #[test]
+    fn command_sample_plan_is_bit_identical_across_quanta_and_blocks() {
+        use motionvm_playable::{AudioConfig, ExactDuration, PcmClock};
+        use std::num::{NonZeroU32, NonZeroU64};
+        let Some((musadl, dmablast, library)) = files() else {
+            eprintln!("skipping: no Dunkle Schatten gamedata directory");
+            return;
+        };
+        let song = library.song(1).unwrap();
+        let module = library.module(1).unwrap();
+        let effect = library.sample(2).unwrap();
+        let run = |quantum: Option<u32>, block: usize| {
+            let (mut source, mut sink) =
+                open_music(&musadl, Some(dmablast.clone()), 44100).unwrap();
+            let mut clock = PcmClock::new(AudioConfig {
+                quantum_frames: NonZeroU32::new(quantum.unwrap_or(441)).unwrap(),
+                ..AudioConfig::default()
+            });
+            let mut pcm = Vec::new();
+            for (event, frames) in [0u64, 123, 3100, 0, 2300, 700, 200, 2700, 2000]
+                .into_iter()
+                .enumerate()
+            {
+                match event {
+                    0 => {
+                        sink.install_digital(6);
+                        sink.effect_volume(0x3c);
+                        sink.set_digital(Some((1, &module)));
+                        sink.play(&song, -1);
+                    }
+                    1 => sink.play_effect(2, &effect, 1),
+                    2 => sink.fade_out(120),
+                    3 => sink.stop_effects(),
+                    4 => sink.set_digital(None),
+                    5 => {
+                        sink.stop();
+                        sink.reinstall();
+                        sink.install_digital(6);
+                    }
+                    6 => sink.play_fade(&song, -1, 200),
+                    7 => sink.effect_volume(0x20),
+                    _ => sink.stop(),
+                }
+                if quantum.is_none() {
+                    let mut out = vec![0; usize::try_from(frames).unwrap() * 2];
+                    source.fill(&mut out);
+                    pcm.extend(out);
+                } else {
+                    clock
+                        .set_wait(Some(ExactDuration::new(
+                            frames,
+                            NonZeroU64::new(44100).unwrap(),
+                        )))
+                        .unwrap();
+                    loop {
+                        let (n, due) = clock.consume();
+                        let mut out = vec![0; n * 2];
+                        for part in out.chunks_mut(block * 2) {
+                            source.fill(part);
+                        }
+                        pcm.extend(out);
+                        if due {
+                            break;
+                        }
+                    }
+                }
+            }
+            pcm
+        };
+        let reference = run(None, 1);
+        assert!(reference.iter().any(|&s| s != 0));
+        for quantum in [17, 441, 2048] {
+            for block in [1, 97, 1024] {
+                assert_eq!(reference, run(Some(quantum), block));
+            }
+        }
     }
 }

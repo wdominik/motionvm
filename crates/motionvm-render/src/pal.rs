@@ -155,7 +155,7 @@ mod tests {
         let widened: Vec<u8> = (0..64).map(widen).collect();
         assert_eq!(widened[0], 0, "the darkest value is black");
         assert_eq!(widened[63], 255, "the brightest is white");
-        for pair in widened.windows(2) {
+        for pair in widened.array_windows::<2>() {
             assert!(
                 pair[1] > pair[0],
                 "widening should be strictly increasing, got {pair:?}"

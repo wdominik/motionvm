@@ -7,7 +7,7 @@
 A campaign title for school leavers, built for the AOK — Germany's regional
 public health insurers — and given away to young people about to start an
 apprenticeship. It is a **menu of five things** rather than one story: a
-story game with twenty mini-games and a highscore, a photo story, thirty
+story game with twenty minigames and a highscore, a photo story, thirty
 information pages on applying for a job and on what the insurer does,
 music, and the way out. It is the second game in this corpus on the 32-bit
 engine, and the earlier of the two by half a year of engine development.
@@ -49,7 +49,7 @@ minus...... Tom - Fünf plus"*, and Tom's *"..miese Noten in der 9. Klasse
 gleich miese Aussichten auf 'ne Lehrstelle. No future!"* is what the rest of
 the game answers. The answer is the insurer's — *"Keine Panik! Wir geh'n zur
 AOK. Die hilft weiter."* (entries 66, 70) — delivered through seventeen
-story locations and twenty mini-games, `GAMEA` to `GAMET`, that keep a score
+story locations and twenty minigames, `GAMEA` to `GAMET`, that keep a score
 and a clock and feed a **highscore of five** with name, date and score
 ([game structure](game-structure.md)). Two of the games say what they are in
 their own texts: *"Setze Vickys Motorrad zusammen!"*, a sliding-tile puzzle,

@@ -230,7 +230,10 @@ fn every_song_is_a_bare_plx_section() {
         let plx = psm::Plx::parse(item).unwrap_or_else(|e| panic!("block {id}: {e}"));
         assert!(plx.speed > 0 && plx.tempo > 0, "block {id} has a clock");
         let used: Vec<u16> = plx.channels.iter().copied().filter(|&o| o != 0).collect();
-        assert!(used.windows(2).all(|w| w[0] < w[1]), "block {id} ascends");
+        assert!(
+            used.array_windows::<2>().all(|w| w[0] < w[1]),
+            "block {id} ascends"
+        );
     }
 }
 

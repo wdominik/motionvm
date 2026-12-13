@@ -136,7 +136,7 @@ jobs:
   # One platform is enough. What this catches is a language or library feature
   # newer than the floor, and that is the same on all three.
   msrv:
-    name: Rust 1.88.0, the floor
+    name: Rust 1.97.0, the floor
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -146,8 +146,8 @@ jobs:
       # job exists to prevent.
       - name: Toolchain
         run: |
-          rustup toolchain install 1.88.0 --profile minimal
-          rustup default 1.88.0
+          rustup toolchain install 1.97.0 --profile minimal
+          rustup default 1.97.0
 
       - uses: Swatinem/rust-cache@v2
 

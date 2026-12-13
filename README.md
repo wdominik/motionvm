@@ -3,11 +3,11 @@
 Play German MS-DOS point-and-click adventures of the mid-nineties natively on
 today's Windows, macOS and Linux. No DOSBox, no emulator: motionvm is a
 from-scratch Rust reimplementation of the adventure engines those games were
-built with — **MOTION** and **PARSEC**. You bring the files of your own copy
-of a game; motionvm finds them and plays it — picture, music, savegames and
-all. The aim is the original, not a remaster: motionvm follows the engine's
-own code closely enough that a game looks, sounds and plays the way it did
-then — only the machine under it is new.
+built with — **MOTION**, **PARSEC** and **adgames**. You bring the files of
+your own copy of a game; motionvm finds them and plays it — picture, music,
+savegames and all. The aim is the original, not a remaster: motionvm follows
+the engine's own code closely enough that a game looks, sounds and plays the
+way it did then — only the machine under it is new.
 
 > *motionvm spielt deutsche DOS-Adventures der neunziger Jahre nativ auf
 > heutigen Rechnern — ohne DOSBox, ohne Emulator, und so originalgetreu wie
@@ -17,21 +17,22 @@ then — only the machine under it is new.
 
 ## The games it plays
 
-Across two engine families — MOTION, in both of its generations, and
-PARSEC:
+Across three engine families — MOTION, in both of its generations,
+PARSEC, and adgames:
 
 | Game | Year | Commissioned by | Made by | Engine |
 |---|---|---|---|---|
-| *Im Netzwerk gefangen – Dunkle Schatten 2* | 1996 | Bundesministerium des Innern | DigiTales GmbH, Hamburg, produced by Art Department WA GmbH, Bochum | **MOTION 32-bit** — `ENGINE.EXE` V0.06.06/R109 |
+| *Victor Loomes – Das Spiel* | 1993 | LBS (Landesbausparkasse) | Promotion Software GmbH, Reutlingen | **MOTION 16-bit** — `LL.EXE` |
+| *Bi-Fi 2 - Action in Hollywood* | 1994 | the files name only the brand of the title, Bi-Fi | The Art Department and freelance development, by the logos of its title program | **PARSEC** — `XP00.EXE` and `XP01.EXE` |
+| *Captain Zins* | 1994 | Dresdner Bank | The Art Department and freelance development, by the logos of its title program | **PARSEC** — `XP00.EXE` and `XP01.EXE` |
+| *Dunkle Schatten* | 1994 | Bundesministerium des Innern | The Art Department WA GmbH, Bochum, with freelance development | **PARSEC** — `XP00.EXE` and `XP01.EXE` |
+| *Falsches Spiel mit Eddie M.* | 1994 | Gruner + Jahr, for the magazine *Stern* | via productions ag, by the published record | **MOTION 16-bit** — `STERN.EXE` |
+| *Crazy Circus* | 1995 | Deutscher Sparkassenverlag, for the Sparkassen | ad games GmbH, Düsseldorf | **adgames** — `CRAZY.EXE` and the five child programs it launches |
+| *Hilfe für Amajambere* | 1995 | Bundesministerium für wirtschaftliche Zusammenarbeit und Entwicklung | ART DEPARTMENT WA GmbH, Bochum | **MOTION 16-bit** — `BMZ.EXE` |
+| *Jeff Jet - Abenteuer InfoHighway* | 1995 | Hewlett Packard GmbH | Promotion Software GmbH, Tübingen | **MOTION 16-bit** — `HPPLAY.EXE` |
 | *Checker 2000* | 1996 | The AOK — the regional health insurers of the new federal states | Promotion Software GmbH, Tübingen (attributed; the files name no studio) | **MOTION 32-bit** — `ENGINE.EXE` V0.04.15/R78 |
 | *Die Enviro-Kids greifen ein* | 1996 | Ministerium für Umwelt, Raumordnung und Landwirtschaft NRW | Art Department Werbeagentur GmbH | **MOTION 16-bit** — `ENVIRO.EXE` |
-| *Jeff Jet - Abenteuer InfoHighway* | 1995 | Hewlett Packard GmbH | Promotion Software GmbH, Tübingen | **MOTION 16-bit** — `HPPLAY.EXE` |
-| *Hilfe für Amajambere* | 1995 | Bundesministerium für wirtschaftliche Zusammenarbeit und Entwicklung | ART DEPARTMENT WA GmbH, Bochum | **MOTION 16-bit** — `BMZ.EXE` |
-| *Victor Loomes – Das Spiel* | 1993 | LBS (Landesbausparkasse) | Promotion Software GmbH, Reutlingen | **MOTION 16-bit** — `LL.EXE` |
-| *Falsches Spiel mit Eddie M.* | 1994 | Gruner + Jahr, for the magazine *Stern* | via productions ag, by the published record | **MOTION 16-bit** — `STERN.EXE` |
-| *Dunkle Schatten* | 1994 | Bundesministerium des Innern | The Art Department WA GmbH, Bochum, with freelance development | **PARSEC** — `XP00.EXE` and `XP01.EXE` |
-| *Captain Zins* | 1994 | Dresdner Bank | The Art Department and freelance development, by the logos of its title program | **PARSEC** — `XP00.EXE` and `XP01.EXE` |
-| *Bi-Fi 2 - Action in Hollywood* | 1994 | the files name only the brand of the title, Bi-Fi | The Art Department and freelance development, by the logos of its title program | **PARSEC** — `XP00.EXE` and `XP01.EXE` |
+| *Im Netzwerk gefangen – Dunkle Schatten 2* | 1996 | Bundesministerium des Innern | DigiTales GmbH, Hamburg, produced by Art Department WA GmbH, Bochum | **MOTION 32-bit** — `ENGINE.EXE` V0.06.06/R109 |
 
 All of them are commissioned work — advergames, edutainment and campaign
 titles — which is why each has a client as well as a studio; each entry
@@ -40,24 +41,31 @@ the published record does and says so. The MOTION games were given away
 rather than sold. They are German-language throughout, and motionvm plays
 them as they are: it changes nothing about the content.
 
-Every one of them boots, enters each location it has and draws it, plays
-its music, and saves and loads through the game's own pages. Captain Zins,
-the second PARSEC title, plays from its title program to its end, its
-location logic held routine by routine against the original's, and its
-title program and its end against recordings of it. Bi-Fi 2, the third,
-plays the same way, from its title program through the studio's floors
-to the credits at its end, on an older build of the same library. What is particular
-to each one is on its own pages in its family's documentation —
-[MOTION's](docs/motion/README.md#documentation-map) and
-[PARSEC's](docs/parsec/README.md#documentation-map).
+The families made more games than these. [The games and how far each
+plays](docs/games.md) lists every title known to be built on one of them,
+with whether motionvm plays it yet and how far.
 
-MOTION was written by DigiTales (Stefan Hoffmann) — Dunkle Schatten 2's own
-credits say so, naming the *"Motion"-Präsentations-System von S. Hoffmann* and
-*DigiTales GmbH, Hamburg* — and Victor Loomes, three years earlier, is the one
-that gives it a version: *Erstellt unter · Motion 1.0*.
-The engine made more games than these seven, and
-the list is a record of what has been done, not a limit of what is underneath
-it.
+Every one of them boots, enters each location it has and draws it, plays its
+music, and saves and loads through the game's own pages. Captain Zins, the
+second PARSEC title, plays from its title program to its end, its location
+logic held routine by routine against the original's, and its title program
+and its end against recordings of it. Bi-Fi 2, the third, plays the same way,
+from its title program through the studio's floors to the credits at its end,
+on an older build of the same library. Crazy Circus plays from its intro
+through its five chapters to its credits, the eight minigames it launches
+included, its story held stretch by stretch against recordings of the original
+running under DOSBox. What is particular to each one is on its own pages in
+its family's documentation —
+[MOTION's](docs/motion/README.md#documentation-map),
+[PARSEC's](docs/parsec/README.md#documentation-map) and
+[adgames's](docs/adgames/README.md#documentation-map).  MOTION was written by
+DigiTales (Stefan Hoffmann) — Dunkle Schatten 2's own credits say so, naming
+the *"Motion"-Präsentations-System von S. Hoffmann* and *DigiTales GmbH,
+Hamburg* — and Victor Loomes, three years earlier, is the one that gives it a
+version: *Erstellt unter · Motion 1.0*. The engine made more games than these
+seven — [the list of games](docs/games.md#motion) names the one more that is
+known — and the list above is a record of what has been done, not a limit of
+what is underneath it.
 
 PARSEC is Norbert Schmidt's: Dunkle Schatten's credits name him for the
 programming, and, with Jochen Heß, for the *PSM 2.00 Soundsystem* its music
@@ -65,6 +73,13 @@ plays through — the same music system the MOTION 16-bit games ship — and
 every program the game installs carries the line *A PARSEC Production*.
 Where MOTION runs a game as data on one engine, each PARSEC game is a
 compiled program of its own, and motionvm reads that program to play it.
+
+adgames is ad games': the credits in `CRAZY.EXE` name *ad games gmbh* and the
+commission, *im auftrag des deutschen sparkassenverlages*. It is a 32-bit
+DOS/4G program in compiled Watcom C, like PARSEC's a program rather than data,
+and it hands its puzzles to five small programs of its own — a ladder, a
+sliding puzzle, a memory game, a Mastermind, and one runtime under four
+construction games — which motionvm reads and plays as well.
 
 ## Getting started
 
@@ -92,7 +107,7 @@ cargo build --release
 ./target/release/motionvm /path/to/gamedata
 ```
 
-Requires a Rust toolchain of 1.88.0 or newer — the floor `rust-version` in
+Requires a Rust toolchain of 1.97.0 or newer — the floor `rust-version` in
 `Cargo.toml` names, and one CI compiles the workspace on. That is recent
 enough that a Rust which came with your distribution may well be too old;
 `rustup` is the reliable way to have one. Nothing else is needed: no C compiler, and no system libraries
@@ -114,6 +129,12 @@ motionvm [GAMEDIR] [options]
   -h, --help    the full text, with the game list built from the roster
 ```
 
+A game can offer options of its own, and `motionvm GAMEDIR --help` lists
+those of the game in that directory. Crazy Circus has one: `--wahnsinn`
+passes the question from the manual after the intro, as the original's own
+`WAHNSINN` argument does. A flag the game does not offer is refused by
+name before the game starts.
+
 `--loc N` skips the intro for Dunkle Schatten 2 and lands right after it for
 the 16-bit games, whose boot word enters a first location itself. Two of them
 take it one click later: Hilfe für Amajambere opens on its menu and Victor
@@ -121,6 +142,10 @@ Loomes on a full-screen competition slide, and both have to be clicked away
 first. Checker 2000 refuses it and says why: its story is a task list that
 enters each location when the step naming it comes round, so there is no
 location to ask for.
+
+Crazy Circus refuses `--loc`: its program decides where it begins while it
+boots, the intro or the room its own menu selects, and a room asked for
+afterwards would be one it never entered.
 
 `--entry E` names the way into that location, for a game whose locations
 have several. The MOTION games have none: a location is asked for by its
@@ -156,18 +181,23 @@ Nothing else in an installation is ever opened, so a copy can be this small:
 | Dunkle Schatten | `XP00.EXE`, `XP01.EXE`; in `RESOURCE/`: `DSROOM.DAT`, `INTROS.DAT`, `EXTROS.DAT`, `DIALOG.DAT`, `PANELS.DAT`, `CMBMOU.DAT`, `PLAY00.DAT` | `RESOURCE/PSMP2L.DAT`, `RESOURCE/PSMDRV.DAT` | 1.4 MB |
 | Captain Zins | `XP00.EXE`, `XP01.EXE`; in `RESOURCE/`: `CZROOM.DAT`, `INTROS.DAT`, `EXTROS.DAT`, `DIALOG.DAT`, `PANEL0.DAT`, `PANEL1.DAT`, `CMBMOU.DAT`, `PLAY00.DAT`, `PLAY01.DAT` | `RESOURCE/PSMP2L.DAT`, `RESOURCE/PSMDRV.DAT` | 1.5 MB |
 | Bi-Fi 2 | `XP00.EXE`, `XP01.EXE`; in `RESOURCE/`: `BFROOM.DAT`, `INTROS.DAT`, `DIALOG.DAT`, `PANELS.DAT`, `CMBMOU.DAT`, `PLAYER.DAT` | `RESOURCE/PSMP2L.DAT`, `RESOURCE/PSMDRV.DAT` | 1.3 MB |
+| Crazy Circus | The installed `CRAZY-CD` folder: `CRAZY.EXE`, `FILES.*`, `DIALOG.*`, `SPEECH.*`, `BITMAPS.RSC`, `CIRCUS.BMS`, `INVENT.BMS`, `MENU.BMS`, `CRAZY1.FNT`–`CRAZY4.FNT`, and `SUB1/`–`SUB8/` | — the music, the sounds and the voices are in the archives beside | 184 MB |
 
-The MOTION lines of that were established by taking the file away and
-seeing what happened, not by reading the loader; the PARSEC lines are the
-files their programs open. Leave out a file from the middle column and motionvm stops at start-up and says which
-one; leave out one from the third and it prints `sound is off: …` and plays
-on in silence. There are two exceptions. Checker 2000's `ENGINE.RSC`: the
-game opens without it, because every text it draws names a font of its own,
-but the system palette the engine's arrow pointer takes its two colors from
-is in it, and without that both colors resolve to index 0 and the arrow is
-not seen. And a PARSEC game's `EXTROS.DAT`, which is read only once the
-game's main loop has ended: without it the game plays as it does with it,
-and the program ends at once where it would show what follows the loop.
+The MOTION lines of that were established by taking the file away and seeing
+what happened, not by reading the loader; the PARSEC and Crazy Circus lines
+are the files their programs open. Leave out a file from the middle column and
+motionvm stops at start-up and says which one; leave out one from the third
+and it prints `sound is off: …` and plays on in silence. There are three
+exceptions. Checker 2000's `ENGINE.RSC`: the game opens without it, because
+every text it draws names a font of its own, but the system palette the
+engine's arrow pointer takes its two colors from is in it, and without that
+both colors resolve to index 0 and the arrow is not seen. A PARSEC game's
+`EXTROS.DAT`, which is read only once the game's main loop has ended: without
+it the game plays as it does with it, and the program ends at once where it
+would show what follows the loop. And Crazy Circus's `INVENT.BMS`, `MENU.BMS`
+and `SUB1/`–`SUB8/`, which are read when the inventory or the save menu first
+opens and when the game launches a child program: without them the game
+starts, and stops there.
 
 ```sh
 mkdir vloomes-min
@@ -187,13 +217,17 @@ finds, so the count is the game's to decide. The PARSEC games' two programs
 are read the same way and never run: each game's location table, its texts
 and its handlers' tables come out of its unpacked `XP01.EXE`, its title
 program's out of `XP00.EXE`, and the sound driver out of `PSMDRV.DAT`.
+Crazy Circus's program is read the same way: its texts, its conversations
+and its rooms' tables come out of `CRAZY.EXE`, and each child program's
+tables out of its own executable under `SUB1/`–`SUB8/`.
 
 What each of the other files in an installation is — the launchers, the sound
 setup, the readmes, the loose copies of things the containers already hold — is
 written down file by file on that game's **Other shipped files** page, linked
 from its family's documentation index —
-[MOTION's](docs/motion/README.md#documentation-map) or
-[PARSEC's](docs/parsec/README.md#documentation-map).
+[MOTION's](docs/motion/README.md#documentation-map),
+[PARSEC's](docs/parsec/README.md#documentation-map) or
+[adgames's](docs/adgames/README.md#documentation-map).
 
 ### The game directory is only ever read
 
@@ -213,8 +247,9 @@ its manual describes.
 | Input | What it does |
 |---|---|
 | Left click | Walk, use, or pick the thing under the pointer |
-| Right click | Open the verb menu on it |
-| Escape | Dunkle Schatten 2's in-game menu — save, load, options, quit. In Checker 2000 it leaves a scene for the board. In the 16-bit games it skips the intro. In the PARSEC games it opens the game options — in Dunkle Schatten music, mouse, text and walk speed, save, load, quit — and in their title menus it quits, in Dunkle Schatten's as *Spiel sofort beenden* |
+| Right click | Open the verb menu on it; in Crazy Circus, turn the pointer to the next verb |
+| Escape | Dunkle Schatten 2's in-game menu — save, load, options, quit. In Checker 2000 it leaves a scene for the board. In the 16-bit games it skips the intro. In the PARSEC games it opens the game options — in Dunkle Schatten music, mouse, text and walk speed, save, load, quit — and in their title menus it quits, in Dunkle Schatten's as *Spiel sofort beenden*. In Crazy Circus it cuts the intro and some other sequences short |
+| F1, F4, F5, S, D, T, Alt+Q | Crazy Circus's own keys: help, the inventory, the save menu, music and effects on and off, the voices on and off, the text speed, and quitting |
 | Letters, digits, Return, Backspace | Checker 2000's registration board: the name and the postcode |
 | Cursor keys | Move through Dunkle Schatten 2's in-game mailbox; Return or Space takes what is highlighted |
 | Return, Space, Backspace, letters | Passed through to the game, which uses them on its own pages |
@@ -225,7 +260,8 @@ its manual describes.
 
 Each game's own menu is reached the way that game reaches it. Dunkle Schatten 2
 puts it on Escape, and so do the PARSEC games — Dunkle Schatten as well on a
-click on its small monitor symbol. Die Enviro-Kids greifen ein, Jeff Jet, Hilfe für
+click on its small monitor symbol. Crazy Circus puts saving and loading on
+F5 and the inventory on F4. Die Enviro-Kids greifen ein, Jeff Jet, Hilfe für
 Amajambere and Falsches Spiel mit Eddie M. put it on the icon at the right end
 of the bar. Victor Loomes hides
 a panel along the top edge of the screen and fades it in when the pointer
@@ -255,7 +291,8 @@ started from:
 
 Underneath it, one directory per game: `saves/ds2/`, `saves/checker/`,
 `saves/enviro/`, `saves/jeffjet/`, `saves/hfa/`, `saves/vloomes/`,
-`saves/eddiem/`, `saves/ds1/`, `saves/capzins/` and `saves/bifi2/`. Each game looks for its own at start-up;
+`saves/eddiem/`, `saves/ds1/`, `saves/capzins/`, `saves/bifi2/` and
+`saves/crazy/`. Each game looks for its own at start-up;
 the directory is created then if it is not there and its path is printed,
 so a fresh install needs no setup and a savegame is an ordinary file to copy
 or back up.
@@ -266,7 +303,10 @@ settings in `SAVEGAME.CFG`, with the program's layout, magic and check
 values. A saved game of Dunkle Schatten moves between motionvm and the
 original in both directions; Captain Zins's and Bi-Fi 2's files are
 written to their programs' layouts, and have not yet been carried over to
-the original. What
+the original. **Crazy Circus keeps the original's files too**: its ten
+slots `CRAZY0.SAV` … `CRAZY9.SAV` and their names in `SAVED.FIL`, laid out
+as its program writes them. A slot the original saved loads in motionvm;
+the other direction has not yet been carried over to the original. What
 follows here is the MOTION games' own format.
 
 The MOTION games name their slots alike. Each file is written whole or not
@@ -288,8 +328,8 @@ the files is [documented](docs/motion/savegames.md).
 
 The window shows the picture the way the game's own monitor did, and only ever
 scaled by whole numbers — one per axis. Dunkle Schatten 2's 640×480 is
-square-pixel 4:3 and opens at twice its size. The 320×200 of the 16-bit games
-and of the PARSEC games filled
+square-pixel 4:3 and opens at twice its size. The 320×200 of the 16-bit games,
+of the PARSEC games and of Crazy Circus filled
 a 4:3 screen with pixels 6/5 as tall as wide, so each of their pixels becomes a
 block as close to that shape as whole numbers come — exact at 5×6 and its
 multiples — and the window opens on the largest exact step the screen has room
@@ -343,18 +383,28 @@ the games' music has been held against register captures of the original's
 sound hardware. Dunkle Schatten's location logic is held routine by routine
 against the original's own, traced on the same inputs; its maze matches a
 recording frame for frame, and its title song a register capture write for
-write. Captain Zins's location logic is held the same way; its title
-program's animation and intro match a recording pixel for pixel, and so do
-909 frames of its closing parade. Bi-Fi 2's title program, its options
-and their confirmations match a recording pixel for pixel. Those recordings cannot
-ship, so what the test suite keeps
-instead is a digest of every scene it composes and every tune it plays — a change that moves a pixel or a register write is a failing
-test on any machine that has the game.
-[`docs/motion/verification.md`](docs/motion/verification.md) and
-[`docs/parsec/verification.md`](docs/parsec/verification.md) say what that
+write. Captain Zins's location logic is held the same way; its title program's
+animation and intro match a recording pixel for pixel, and so do 909 frames of
+its closing parade. Bi-Fi 2's title program, its options and their
+confirmations match a recording pixel for pixel. Crazy Circus is held against
+the original along a chain of its own saves through all five chapters to the
+credits: each stretch starts from the save the original wrote at the end of
+the one before and plays the same input. The saves motionvm writes on the way
+match the original's byte for byte, but for a few bytes of countdowns and
+poses in some stretches; most pictures at the checkpoints match pixel for
+pixel, some only a tick or more apart, where the original under the emulator
+draws late, and some not yet. Its intro's music matches a register capture
+write for write. Those recordings cannot ship, so what the test suite keeps
+instead is a digest of every scene it composes and every tune it plays — a
+change that moves a pixel or a register write is a failing test on any machine
+that has the game.
+[`docs/motion/verification.md`](docs/motion/verification.md),
+[`docs/parsec/verification.md`](docs/parsec/verification.md) and
+[`docs/adgames/verification.md`](docs/adgames/verification.md) say what that
 covers and what it does not;
-[`docs/motion/departures.md`](docs/motion/departures.md) and
-[`docs/parsec/departures.md`](docs/parsec/departures.md) list every place
+[`docs/motion/departures.md`](docs/motion/departures.md),
+[`docs/parsec/departures.md`](docs/parsec/departures.md) and
+[`docs/adgames/departures.md`](docs/adgames/departures.md) list every place
 motionvm knowingly does something else.
 
 One of those a player may notice: every MOTION game plays its Ad Lib
@@ -367,6 +417,10 @@ the original's mixer does, read out of it; Dunkle Schatten 2 ships no WAV
 file, so its scripts' speech path is never reached. The PARSEC games play
 music and sound effects: their songs on the OPL with their digital voices,
 and their effects, through each game's own `MUSADL.DRV` and `DMABLAST.DRV`.
+Crazy Circus plays its music through the Sound Blaster FM driver its setup
+names, and its sounds and spoken lines beside it, mixed in software at
+22 050 Hz where the original's card mixed them
+([departures](docs/adgames/departures.md#sound)).
 
 ## How it works
 
@@ -383,21 +437,29 @@ the addresses it was read from, over a library rebuilt from the same
 executable — and reads the tables and texts out of the program image itself
 rather than copying them. The games built on the same library share it.
 
-It is one Rust workspace, deliberately small at the edges: five dependencies
-to run at all — a window, a presenter, an audio device, a folder dialog and an
-OPL3 core — and no graphics API anywhere. The readers, the virtual machines,
-the renderers, the audio and the runtimes are split across eighteen crates —
-two layers, two shared components and a test rig over all of them — a
-neutral one holding the window and the contract it drives any game through,
-and the two engine families behind that contract, MOTION and PARSEC — which
-[`ARCHITECTURE.md`](ARCHITECTURE.md) lays out, along with how each family,
-MOTION's two engine generations, the five builds of the older one, the two
-of the newer and the games on top of them are kept apart. The two MOTION
-generations share the Forth dialect, the compiler's output conventions and
-most of the kernel's vocabulary; they do not share the machine — cell width,
-kernel ordinals, address model, container, asset encodings and music format
-all differ. What the two families share is the PSM 2 music system and the
-OPL3 it ends at, each rebuilt once.
+Crazy Circus is a program too, and a larger one: a 32-bit Watcom C program
+whose rooms are each a function of its own, and which runs on the
+PC's timer, its VGA's beam and its sound driver's interrupt as much as on
+its code. motionvm carries the handlers the same way, and under them the
+hardware clock the program waits on, so that what the game does on a tick
+is what the original did on that tick.
+
+It is one Rust workspace, deliberately small at the edges: six dependencies to
+run at all — a window, a presenter, an audio device, a folder dialog, an OPL3
+core and the local time zone — and no graphics API anywhere. The readers, the
+virtual machines, the renderers, the audio and the runtimes are split across
+twenty-three crates — two layers, two shared components and a test rig over
+all of them — a neutral one holding the window and the contract it drives any
+game through, and the three engine families behind that contract, MOTION,
+PARSEC and adgames — which [`ARCHITECTURE.md`](ARCHITECTURE.md) lays out,
+along with how each family, MOTION's two engine generations, the five builds
+of the older one, the two of the newer and the games on top of them are kept
+apart. The two MOTION generations share the Forth dialect, the compiler's
+output conventions and most of the kernel's vocabulary; they do not share the
+machine — cell width, kernel ordinals, address model, container, asset
+encodings and music format all differ. What MOTION and PARSEC share is the
+PSM 2 music system and the OPL3 it ends at, each rebuilt once; adgames's own
+FM driver ends at the same OPL3.
 
 MOTION itself was two halves: the runtime that plays a game, and the authoring
 side that makes one — an IDE, a Forth compiler and a debugger, in the same
@@ -409,16 +471,30 @@ not.
 
 | Where | What is in it |
 |---|---|
-| [`docs/README.md`](docs/README.md) | The map of the technical documentation — one tree per engine family; MOTION's covers every file format, both virtual machines, the engine's subsystems, and a page per game and per script module; PARSEC's covers Dunkle Schatten's programs, its formats and the engine's subsystems, and Captain Zins and Bi-Fi 2 on the same library |
+| [`docs/README.md`](docs/README.md) | The map of the technical documentation — one tree per engine family; MOTION's covers every file format, both virtual machines, the engine's subsystems, and a page per game and per script module; PARSEC's covers Dunkle Schatten's programs, its formats and the engine's subsystems, and Captain Zins and Bi-Fi 2 on the same library; adgames's covers Crazy Circus's program, its child programs, its formats and its rooms |
+| [`docs/games.md`](docs/games.md) | Every title known to be built on one of the three families, with where each stands in motionvm and how far it plays |
 | [`docs/motion/tools.md`](docs/motion/tools.md) | `motionvm-motion-tools`, which reads a game's containers and writes out what it finds as ordinary files |
 | [`docs/parsec/tools.md`](docs/parsec/tools.md) | `motionvm-parsec-tools`, the same for the PARSEC games' `RESOURCE/` files |
 | [`docs/motion/verification.md`](docs/motion/verification.md) | What is checked against the original engine's own output, and what is only checked against the games' files |
 | [`docs/motion/verification-method.md`](docs/motion/verification-method.md) | How such a check is made: the emulator's settings, and the two commands that compare a frame and a register stream against a capture |
 | [`docs/motion/departures.md`](docs/motion/departures.md) | Every place motionvm knowingly does something else, and why |
 | [`docs/parsec/verification.md`](docs/parsec/verification.md), [`docs/parsec/departures.md`](docs/parsec/departures.md) | The same two records for the PARSEC games |
+| [`docs/adgames/tools.md`](docs/adgames/tools.md) | `motionvm-adgames-tools`, which replays recorded input through Crazy Circus without a window and writes down what the game did |
+| [`docs/adgames/verification.md`](docs/adgames/verification.md), [`docs/adgames/departures.md`](docs/adgames/departures.md) | The same two records for Crazy Circus |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | How the code is laid out: the two layers, the four levels of variance, and the seams between them |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | How to work in it: the conventions, the quality gate, adding a game, an engine build, or an engine family |
 | [`docs/writing-a-family.md`](docs/writing-a-family.md) | The contract read from the engine's side: what the window asks of a game, in the order it asks, and what each answer has to hold |
+
+## How motionvm is made
+
+motionvm is developed with the support of AI assistants. They help with
+reading the original programs, with writing and reviewing code, tests and
+documentation, and with running builds and comparisons. The work is guided
+and supervised by people: they set the direction, make the decisions,
+decide which changes are accepted, and are responsible for the result.
+Every change goes through the same automated checks — the tests against
+the games' files and against recordings of the original, the lints, the
+formatting.
 
 ## Licensing
 

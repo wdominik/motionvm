@@ -1,36 +1,39 @@
 # Contributing to motionvm
 
-motionvm is a from-scratch Rust reimplementation of two DOS adventure
+motionvm is a from-scratch Rust reimplementation of three DOS adventure
 engines. The first is MOTION, the adventure authoring system. MOTION made a
-series of German advergames; seven of them are in this tree: *Im Netzwerk gefangen – Dunkle Schatten 2* (on the 32-bit
-engine `ENGINE.EXE` V0.06.06/R109, 1996-10-22), *Checker 2000* (1996, on
-its earlier build, V0.04.15/R78), *Die Enviro-Kids greifen ein* (on the
-16-bit engine `ENVIRO.EXE`, 1996-08-27), *Jeff Jet - Abenteuer InfoHighway*
-(on `HPPLAY.EXE`), *Hilfe für Amajambere* (on `BMZ.EXE`, 1995-06-05),
-*Falsches Spiel mit Eddie M.* (1994, on `STERN.EXE`) and *Victor Loomes – Das
-Spiel* (on `LL.EXE`, 1993-05-20) — the last four on older builds of that
-same 16-bit engine, the last of them three years older than the first and in
-an earlier framing of the container. The second is PARSEC, Norbert
-Schmidt's adventure engine, with *Dunkle Schatten*, *Captain Zins* and
-*Bi-Fi 2* (all 1994, each `XP00.EXE` and `XP01.EXE`), games that are
-compiled C programs
-rather than data on an interpreter. motionvm runs the MOTION originals'
-compiled Forth bytecode natively and carries the PARSEC originals' location
-logic re-expressed from their programs, and one hard constraint shapes every convention in this
-document: **the original binary a game ships with is the authority on what
-that engine does.** Code here is not merely correct or incorrect; it is
-faithful or unfaithful, and fidelity is established by evidence, not by
-plausibility. The code runs these today: Dunkle Schatten 2 end to end on
-the 32-bit engine, Checker 2000's boards and story on its earlier build, and
-Die Enviro-Kids greifen ein — intro, locations, walk, conversations, music,
-saves — with Jeff Jet, Hilfe für Amajambere, Victor Loomes and Falsches Spiel
-mit Eddie M. on the 16-bit one; Dunkle Schatten from its title program
-through the game, its rooms, the forest and the maze, its dialogue, options
-and saved game, and its music, to its end; and Captain Zins the same way,
-from its title program to the parade at its end; and Bi-Fi 2 the same
-way, from its title program to the credits at its end. The MOTION side is written for the engine
-rather than for those games: what a further MOTION game would need is its
-own file under `titles/`, and the naming rules below are what keeps that
+series of German advergames; seven of them are in this tree: *Im Netzwerk
+gefangen – Dunkle Schatten 2* (on the 32-bit engine `ENGINE.EXE`
+V0.06.06/R109, 1996-10-22), *Checker 2000* (1996, on its earlier build,
+V0.04.15/R78), *Die Enviro-Kids greifen ein* (on the 16-bit engine
+`ENVIRO.EXE`, 1996-08-27), *Jeff Jet - Abenteuer InfoHighway* (on
+`HPPLAY.EXE`), *Hilfe für Amajambere* (on `BMZ.EXE`, 1995-06-05), *Falsches
+Spiel mit Eddie M.* (1994, on `STERN.EXE`) and *Victor Loomes – Das Spiel* (on
+`LL.EXE`, 1993-05-20) — the last four on older builds of that same 16-bit
+engine, the last of them three years older than the first and in an earlier
+framing of the container. The second is PARSEC, Norbert Schmidt's adventure
+engine, with *Dunkle Schatten*, *Captain Zins* and *Bi-Fi 2* (all 1994, each
+`XP00.EXE` and `XP01.EXE`), games that are compiled C programs rather than
+data on an interpreter. The third is adgames, ad games' 32-bit DOS/4G program
+for *Crazy Circus* (1995, `CRAZY.EXE`), compiled Watcom C as well. motionvm
+runs the MOTION originals' compiled Forth bytecode natively and carries the
+PARSEC and adgames originals' logic re-expressed from their programs, and one
+hard constraint shapes every convention in this document: **the original
+binary a game ships with is the authority on what that engine does.** Code
+here is not merely correct or incorrect; it is faithful or unfaithful, and
+fidelity is established by evidence, not by plausibility. The code runs these
+today: Dunkle Schatten 2 end to end on the 32-bit engine, Checker 2000's
+boards and story on its earlier build, and Die Enviro-Kids greifen ein —
+intro, locations, walk, conversations, music, saves — with Jeff Jet, Hilfe für
+Amajambere, Victor Loomes and Falsches Spiel mit Eddie M. on the 16-bit one;
+Dunkle Schatten from its title program through the game, its rooms, the forest
+and the maze, its dialogue, options and saved game, and its music, to its end;
+and Captain Zins the same way, from its title program to the parade at its
+end; and Bi-Fi 2 the same way, from its title program to the credits at its
+end; and Crazy Circus from its intro through its five chapters and the eight
+minigames it launches to its credits. The MOTION side is written for the
+engine rather than for those games: what a further MOTION game would need is
+its own file under `titles/`, and the naming rules below are what keeps that
 cost down.
 
 This document describes how to set up a working tree, what "done" means, and
@@ -42,32 +45,33 @@ that way.
 
 **Toolchain.** The workspace tracks stable Rust via `rust-toolchain.toml` and
 uses the 2024 edition. The minimum supported version is `rust-version` in
-`Cargo.toml`, 1.88.0, and it is a **floor**: cargo refuses an older toolchain
+`Cargo.toml`, 1.97.0, and it is a **floor**: cargo refuses an older toolchain
 by name, so the number is a promise to users, not a note about CI. The
-workspace and all its targets compile on exactly that version — it is where
-the code stands, let-chains being the newest thing it uses, stable in edition
-2024 since 1.88 — and CI's `msrv` job compiles them there on every push, so
-the promise is checked rather than asserted. `clippy.toml` names the same
-version, so a suggestion clippy makes is one the floor can take.
+workspace and all its targets compile on exactly that version, and CI's
+`msrv` job compiles them there on every push, so the promise is checked
+rather than asserted. `clippy.toml` names the same version, so a suggestion
+clippy makes is one the floor can take.
 
-**The floor follows the code, not the other way round.** Use the current
-language and library where they make code clearer, and never avoid a feature
-because of the number: the day a change needs a newer toolchain, raise the
-floor in the same change, with the feature as the stated reason, and in all
-three places at once — `rust-version`, `clippy.toml` and the `msrv` job.
-What that job would say is checkable without waiting for a push:
+**The floor is a recent stable, on purpose.** It is set so that the tree can
+use the language and library up to it, not lowered to whatever the code
+happens to compile on today. Use the current language and library where they
+make code clearer, and never avoid a feature because of the number: the day a
+change needs a toolchain newer than the floor, raise it in the same change,
+with the feature as the stated reason, and in all three places at once —
+`rust-version`, `clippy.toml` and the `msrv` job. What that job would say is
+checkable without waiting for a push:
 
 ```sh
-rustup toolchain install 1.88.0 --profile minimal
-RUSTUP_TOOLCHAIN=1.88.0 cargo check --workspace --all-targets
+rustup toolchain install 1.97.0 --profile minimal
+RUSTUP_TOOLCHAIN=1.97.0 cargo check --workspace --all-targets
 ```
 
 **Game data.** The games' files are not in the repository and cannot be; they
 are copyrighted. The `justfile` reads a location for each of the games it
 plays today, one for the savegames, and one switch:
 
-- `GAMEDATA_DS2` — a copy of Dunkle Schatten 2's game directory (`001.RSC`
-  and friends); `GAMEDATA_CHECKER` — a copy of Checker 2000's (`001.RSC`,
+- `GAMEDATA_DS2` — a copy of Dunkle Schatten 2's game directory (`001.RSC` and
+  friends); `GAMEDATA_CHECKER` — a copy of Checker 2000's (`001.RSC`,
   `ENGINE.RSC`, `ENGINE.EXE`); `GAMEDATA_ENVIRO` — a copy of Die Enviro-Kids
   greifen ein's (`DATA.-1-`, `ENVIRO.EXE`); `GAMEDATA_JEFFJET` — a copy of
   Jeff Jet - Abenteuer InfoHighway's (`DATA.-1-`, `DATA.-2-`, `HPPLAY.EXE`);
@@ -77,22 +81,24 @@ plays today, one for the savegames, and one switch:
   (`DATA.-1-`, `DATA.-2-`, `DATA.-3-`, `STERN.EXE`); `GAMEDATA_DS1` — a copy
   of Dunkle Schatten's (`XP00.EXE`, `XP01.EXE` and `RESOURCE/`);
   `GAMEDATA_CAPZINS` — a copy of Captain Zins's (`XP00.EXE`, `XP01.EXE` and
-  `RESOURCE/`); `GAMEDATA_BIFI2` — a copy of Bi-Fi 2's (`XP00.EXE`,
-  `XP01.EXE` and `RESOURCE/`). Each defaults to a sibling directory of this checkout
-  (`../games/DS2`, `../games/CHECKER`, `../games/ENVIRO`, `../games/JEFFJET`,
-  `../games/HFA`, `../games/VLOOMES`, `../games/EDDIEM`, `../games/DS1`,
-  `../games/CAPZINS`, `../games/BIFI2`), and that default is only passed on when the data is
-  really there — so `just check` is green on a machine with no copy of a
-  game, with that game's data-dependent tests skipping. A path you name
-  yourself is always passed on, so a typo panics instead of quietly skipping
-  the suite. The five 16-bit games are recognized by their engine binary, not
-  by their container: they all ship a `DATA.-1-`. The two 32-bit games both
-  ship `001.RSC` and `ENGINE.EXE`, so each is probed for the file the other
-  lacks — Dunkle Schatten 2's loose `000.PAL`, Checker 2000's `ENGINE.RSC`.
-  The two PARSEC games are probed for their room containers,
-  `RESOURCE/DSROOM.DAT` and `RESOURCE/CZROOM.DAT`, which no other game
-  ships. Each reaches the suite
-  as `MOTIONVM_GAMEDATA_<SLUG>`.
+  `RESOURCE/`); `GAMEDATA_BIFI2` — a copy of Bi-Fi 2's (`XP00.EXE`, `XP01.EXE`
+  and `RESOURCE/`); `GAMEDATA_CRAZY` — the `CRAZY-CD` folder of an installed
+  Crazy Circus (`CRAZY.EXE`, its archives and `SUB1/`–`SUB8/`). Each defaults
+  to a sibling directory of this checkout (`../games/DS2`, `../games/CHECKER`,
+  `../games/ENVIRO`, `../games/JEFFJET`, `../games/HFA`, `../games/VLOOMES`,
+  `../games/EDDIEM`, `../games/DS1`, `../games/CAPZINS`, `../games/BIFI2`,
+  `../games/CRAZY-CD`), and that default is only passed on when the data is
+  really there — so `just check` is green on a machine with no copy of a game,
+  with that game's data-dependent tests skipping. A path you name yourself is
+  always passed on, so a typo panics instead of quietly skipping the suite.
+  The five 16-bit games are recognized by their engine binary, not by their
+  container: they all ship a `DATA.-1-`. The two 32-bit games both ship
+  `001.RSC` and `ENGINE.EXE`, so each is probed for the file the other lacks —
+  Dunkle Schatten 2's loose `000.PAL`, Checker 2000's `ENGINE.RSC`. The three
+  PARSEC games are probed for their room containers, `RESOURCE/DSROOM.DAT`,
+  `RESOURCE/CZROOM.DAT` and `RESOURCE/BFROOM.DAT`, which no other game ships,
+  and Crazy Circus for its program, `CRAZY.EXE`. Each reaches the suite as
+  `MOTIONVM_GAMEDATA_<SLUG>`.
 - `SAVES` — the directory the games' own save directories are under, for the
   savegame tests: the `saves/` the program writes, not `saves/ds2/`, because
   that is what the engine is pointed at and it puts the game's name on itself.
@@ -183,11 +189,11 @@ picture is right, where the digest only says whether it changed.
 `[workspace.lints]` denies `correctness` and `suspicious`, and the manifest
 says what each group and lint that is *not* switched on would cost, counted on
 this tree with a command it gives. That is there so the absence is evidence
-rather than assertion — and because the shape of the counts is the useful part:
-almost half of `pedantic`'s 707 is a `#[must_use]` pass, `nursery`'s 1991 is
-1061 sites of `use_self` and two more lints, and the restriction lints that look
-alarming over `--all-targets` are almost entirely test code, where `unwrap`
-and indexing are the right thing to write.
+rather than assertion — and because the shape of the counts is the useful
+part: more than half of `pedantic`'s 1045 is a `#[must_use]` pass and errors
+sections, `nursery`'s 3269 is 1117 sites of `use_self` and two more lints, and
+the restriction lints that look alarming over `--all-targets` are almost
+entirely test code, where `unwrap` and indexing are the right thing to write.
 
 If you turn one on, update the count beside it or take the entry out. A number
 nobody re-measured is worse than none.
@@ -242,43 +248,55 @@ with `[lints] workspace = true`:
   group. Each holds a shape the tree already keeps — a `pub` nothing outside
   the crate can reach is a claim about the API that is not true — and the
   manifest says what each is for.
-- `clippy::correctness` and `clippy::suspicious`, denied — the two groups
-  that describe code which is probably wrong rather than merely unfashionable
-  — and three of `pedantic`'s lints one at a time: `allow_attributes`,
-  `wildcard_imports` and `doc_markdown`. `pedantic` as a group is not on, and
-  the manifest carries the measured reason rather than an opinion: most of
-  what it would say is a mechanical `#[must_use]` pass and an errors section
-  the `Result` type already documents.
+- `clippy::correctness` and `clippy::suspicious`, denied — the two groups that
+  describe code which is probably wrong rather than merely unfashionable — and
+  single lints from the other groups, each with its reason beside it in the
+  manifest: the shape rules (`allow_attributes`, `wildcard_imports`,
+  `doc_markdown` and their like), and a set of guards that were at zero, or
+  one fix from it, when they were switched on — byte order taken from the
+  machine (`host_endian_bytes`), a case-sensitive file-extension test, a time
+  subtraction that can panic, a lock held through a `match`, a `From` that can
+  panic — with rustc's `redundant_imports` beside them. `pedantic` as a group
+  is not on, and the manifest carries the measured reason rather than an
+  opinion: most of what it would say is a mechanical `#[must_use]` pass and an
+  errors section the `Result` type already documents.
 - `clippy::as_conversions`, denied, because **the casts are the semantics**
   and a bare `as` cannot show it. A 16-bit Forth machine truncating an `i32`
   to a `u16` is reproducing what the original did, and a widening beside it
-  looks exactly the same. So every `as` in the tree is inside a named
-  function whose `#[expect]` says which rule it applies —
-  `motionvm-motion-forth`'s `cell` module for what a machine does with a
-  cell's bits, the root of `motionvm-motion-formats` for what a reader does
-  with a file's, the `num` modules of `motionvm-opl`, `motionvm-psm` and
-  `motionvm-motion-audio` for the drivers' byte arithmetic, the root of
-  `motionvm-parsec-formats` and the `num` module of `motionvm-parsec-engine`
-  for the PARSEC side's, and a handful of the same shape in the neutral
-  crates — and the count of those
-  attributes is the count of conversions the tree performs on purpose. A widening is `From`; a reinterpretation that keeps its width is a
-  `to_le_bytes`/`from_le_bytes` round trip; a test narrows with
-  `try_from(..).unwrap()`. A new conversion that is none of these is a new
-  function in the module that owns the rule, with the address it reproduces.
+  looks exactly the same. So every `as` in the tree is inside a named function
+  whose `#[expect]` says which rule it applies — `motionvm-motion-forth`'s
+  `cell` module for what a machine does with a cell's bits, the root of
+  `motionvm-motion-formats` for what a reader does with a file's, the `num`
+  modules of `motionvm-opl`, `motionvm-psm` and `motionvm-motion-audio` for
+  the drivers' byte arithmetic, the root of `motionvm-parsec-formats` and the
+  `num` module of `motionvm-parsec-engine` for the PARSEC side's, the `num`
+  modules of `motionvm-adgames-engine` and of its `audio/` for the adgames
+  side's — the VOC reader's two float roundings and the front door's sample
+  beside them — and a handful of the same shape in the neutral crates — and
+  the count of those attributes is the count of conversions the tree performs
+  on purpose. A widening is `From`; a reinterpretation that keeps its width is
+  `cast_signed`/`cast_unsigned`; a test narrows with `try_from(..).unwrap()`.
+  A new conversion that is none of these is a new function in the module that
+  owns the rule, with the address it reproduces.
 - `clippy::indexing_slicing` and `clippy::arithmetic_side_effects`, denied
-  in the readers — `motionvm-motion-formats` and `motionvm-parsec-formats` as
-  crates, and the savegame readers of the two engines, `save/` and
-  `titles/parsec1994/savegame.rs`, as modules, under `cfg_attr(not(test))` because the tests index
-  what they built. A damaged file is refused, never crashed on, and these
+  in the readers — `motionvm-motion-formats`, `motionvm-parsec-formats` and
+  `motionvm-adgames-formats` as crates, and the savegame readers of the three
+  engines, `save/`, `titles/parsec1994/savegame.rs` and `persistence.rs`, as
+  modules, under `cfg_attr(not(test))` because the tests index what they
+  built. A damaged file is refused, never crashed on, and these
   two hold that by construction rather than by corpus: an index has been
   bounds-checked or is a constant, and a sum says what it does at the edge.
   The readers do not spell that as `checked_add` at every offset; they read
-  through the crate root's `Cursor`, which checks and moves in one step,
+  through the crate's `Cursor`, which checks and moves in one step,
   `records::<N>`, which cuts a table into `[u8; N]` records, and `Record`,
   whose field offsets are constants the compiler holds inside the record. A
   new reader takes those and adds no arithmetic of its own; where a bound
   is in the types and not visible to the lint — a segment's slot below the
   table's length — one `#[expect]` names it.
+
+- Cargo's `unused_dependencies`, denied in `[workspace.lints.cargo]`. It is
+  stable from Cargo 1.100, and an older Cargo passes over the table, so it
+  needs no rise in the floor.
 
 An exemption is `#[expect(lint, reason = "…")]` and never `#[allow]`: an
 `expect` that stops being needed is a warning rather than a fossil, and
@@ -326,7 +344,10 @@ Concretely:
   `segment:offset` where a far pointer is meant; facts read out of Dunkle
   Schatten's `XP01.EXE` cite the linear offset into its unpacked load image
   ("the main loop at `0x4FC0`"), with `segment:offset` of that image where
-  a far address is meant (`0BB6h:027Ah`), and `XP00.EXE`'s say so. Do
+  a far address is meant (`0BB6h:027Ah`), and `XP00.EXE`'s say so; facts
+  read out of `CRAZY.EXE` cite the preferred LE address ("the launcher at
+  `0x1AF4C`"), with `D[…]` for an unrelocated operand of the data object,
+  and a child program's say which program they are read from. Do
   **not** extract these
   addresses into named constants — a literal sitting next to its citation
   is the house style, because the address *is* the evidence and belongs
@@ -350,11 +371,11 @@ Concretely:
   mirror two original handlers, say — write on the item why the simplification
   would be wrong, in the present tense. Not "this was tried and reverted": say
   what folding them would cost.
-- **No TODO markers.** There are no `TODO`, `FIXME`, `XXX`, or `HACK`
-  comments in this tree, and none may be added. Open state lives in a named
-  document: unknowns about the original go to the family's
-  `open-questions.md` — `docs/motion/` or `docs/parsec/` — where they are
-  tracked rather than scattered.
+- **No TODO markers.** There are no `TODO`, `FIXME`, `XXX`, or `HACK` comments
+  in this tree, and none may be added. Open state lives in a named document:
+  unknowns about the original go to the family's `open-questions.md` —
+  `docs/motion/`, `docs/parsec/` or `docs/adgames/` — where they are tracked
+  rather than scattered.
 
 **The rustdoc gate.** `just doc` treats broken intra-doc links as errors and
 documents private items, because in this project the private comments carry
@@ -365,11 +386,10 @@ only read as if it covered them.
 ## Architecture
 
 The workspace is two layers — a neutral one that knows no engine family, and
-the families' crates, MOTION's and PARSEC's, marked as such by their names —
-with the contract crate between them, and beside them two components a
-family may use;
-[`ARCHITECTURE.md`](ARCHITECTURE.md) lays the shape out.
-Dependencies point strictly downward:
+the families' crates, MOTION's, PARSEC's and adgames's, marked as such by
+their names — with the contract crate between them, and beside them two
+components a family may use; [`ARCHITECTURE.md`](ARCHITECTURE.md) lays the
+shape out. Dependencies point strictly downward:
 
 | Crate | Role |
 |---|---|
@@ -391,6 +411,11 @@ Dependencies point strictly downward:
 | `motionvm-parsec` | PARSEC's front door: engine and music, paired behind the contract |
 | `motionvm-parsec-tools` | CLI for reading and extracting the PARSEC games' resources |
 | `motionvm-parsec-testutil` | PARSEC's test-data location and reference digests |
+| `motionvm-adgames-formats` | adgames's readers for the shipped archives, pictures, sounds, saves and program tables; std-only, zero dependencies |
+| `motionvm-adgames-engine` | The adgames runtime: `CRAZY.EXE`'s program on the PC's timer, VGA and sound card |
+| `motionvm-adgames` | adgames's front door: the engine's tick schedule and input behind the contract |
+| `motionvm-adgames-tools` | CLI that replays recorded input through Crazy Circus without a window |
+| `motionvm-adgames-testutil` | adgames's test-data location and reference digests |
 
 The same MOTION crates carry both generations; the rule for how they share is in the
 next section, and what the whole shape is — the two layers, the four levels of variance, the
@@ -423,7 +448,7 @@ Above everything in this section sits the layer boundary: what is **the
 window's** — winit, cpal, the scaling, the roster — lives in the neutral
 crates, names no family and cites no family's evidence, and the boundary test
 in `motionvm-workspace-tests` holds that line. Everything below is placement *within*
-a family's crates: MOTION's first, then PARSEC's.
+a family's crates: MOTION's first, then PARSEC's, then adgames's.
 
 Three kinds of things live in MOTION's crates, and each is named by a
 different rule. What is **shared by the engine family** — the `Host` boundary, the
@@ -516,6 +541,20 @@ sentence names *Dunkle Schatten* or `XP01.EXE`. The location logic reaches
 the generation through one trait, `Api`, so that the same logic runs
 against the engine and against the stand-in that holds it to the
 original's traces.
+
+### adgames's placement
+
+adgames has one program and one game, so its rule has one kind: everything in
+`motionvm-adgames-engine` is Crazy Circus's program, and a module is named for
+what it is in that program — `locations/loc19.rs` for room 19's handler and
+frame routine, `children/ladder/` for `SUB1/VLADDER.EXE`, `chapter_card.rs`
+for the chapter cards — with `Game` and the routines its rooms share under
+`game/`, and the PC it runs on under `timing/`. A child program's addresses
+are its own image's, and its module says so at the top. The formats are in
+`motionvm-adgames-formats`, the program's tables among them, read out of the
+LE image when the game opens. Its pages are `docs/adgames/formats/`,
+`docs/adgames/engine/` and `docs/adgames/games/crazy/`; the rooms and the
+child programs are the game's, so their pages are under the game.
 
 ## Adding or correcting a kernel word
 
@@ -717,11 +756,11 @@ compiling:
    answers, when input arrives, which thread calls what — is gathered in
    [`docs/writing-a-family.md`](docs/writing-a-family.md).
    Translate the contract's `KeyPress` into whatever the family's scripts
-   read, the way the MOTION engine's `keys.rs` does, and answer
-   `Playable::open_music` with the audio thread's source, with `None` for a
-   game that has nothing to play, or with an error that says why sound is
-   off — how the music reaches the source stays the family's own, behind
-   its front door.
+   read, the way the MOTION engine's `keys.rs` does, and render the game's
+   sound into the `PcmSink` that `start` and `step` hand it, as the game's
+   time passes — `PcmClock` does the arithmetic. How the music reaches the
+   player stays the family's own, behind its front door, and sound that
+   will not come up is a diagnostic, not a reason to refuse the game.
 3. **One roster line.** `roster.rs` in the window is the only platform edit:
    the usage text, the folder dialog and every message follow from `games()`
    and the openers. The roster asks every family: a directory nobody claims
@@ -742,7 +781,7 @@ compiling:
    two games' savegames in one directory.
 6. **Its own documentation trees.** A family's pages live under
    `docs/<family>/…` — MOTION's under `docs/motion/`, PARSEC's under
-   `docs/parsec/`, ledgers included —
+   `docs/parsec/`, adgames's under `docs/adgames/`, ledgers included —
    with an index of their own, and `docs/README.md` at the root is the map
    that carries a row per family. Every page's scope line names what it
    covers, the way the generation trees' pages do.
@@ -764,20 +803,20 @@ compiling:
 
 Behavior is matched to the original binary of the generation in question —
 `ENGINE.EXE` V0.06.06/R109 and its earlier build V0.04.15/R78 for the 32-bit
-engine, `ENVIRO.EXE` and its older
-builds `BMZ.EXE`, `HPPLAY.EXE`, `STERN.EXE` and `LL.EXE` for the 16-bit one,
-and Dunkle Schatten's `XP00.EXE` and `XP01.EXE` for PARSEC. When motionvm and
-the original disagree, motionvm is wrong —
-unless the divergence is recorded, which is what stops anyone "fixing" a
-deliberate decision. **The record is the family's `departures.md` —
-[`docs/motion/departures.md`](docs/motion/departures.md) and
-[`docs/parsec/departures.md`](docs/parsec/departures.md) — and only that**:
+engine, `ENVIRO.EXE` and its older builds `BMZ.EXE`, `HPPLAY.EXE`, `STERN.EXE`
+and `LL.EXE` for the 16-bit one, Dunkle Schatten's `XP00.EXE` and `XP01.EXE`
+for PARSEC, and `CRAZY.EXE` with the child programs it launches for adgames.
+When motionvm and the original disagree, motionvm is wrong — unless the
+divergence is recorded, which is what stops anyone "fixing" a deliberate
+decision. **The record is the family's `departures.md` —
+[`docs/motion/departures.md`](docs/motion/departures.md),
+[`docs/parsec/departures.md`](docs/parsec/departures.md) and
+[`docs/adgames/departures.md`](docs/adgames/departures.md) — and only that**:
 every divergence is written there, where the code lives, in the section it
 concerns. The nine below are MOTION's that are worth knowing before reading
 any of its code; they are a summary of that page, not a second list, and a
-divergence that is here and not there is a mistake. Every one of them
-concerns the 32-bit engine as it runs its two games unless it names the
-16-bit engine:
+divergence that is here and not there is a mistake. Every one of them concerns
+the 32-bit engine as it runs its two games unless it names the 16-bit engine:
 
 1. **Savegame formats are motionvm's own.** The original stores raw DOS4GW
    heap pointers; matching that is structurally impossible.
@@ -832,12 +871,13 @@ should know.
   `motionvm-motion-testutil` for that game — `gamedata_ds2()`,
   `gamedata_checker()`, `gamedata_enviro()`, `gamedata_jeffjet()`,
   `gamedata_hfa()`, `gamedata_vloomes()` or `gamedata_eddiem()`, or
-  `motionvm-parsec-testutil` for `gamedata_ds1()` — and closes its `//!`
-  with the one line every such file carries: *The game this file drives is
-  `<title>` (MOTION 16-bit),* or *(PARSEC).* The title is the game's short
-  form, the one prose uses.
-  It is spelled out because the module numbers, word names and ids the file
-  asserts are that game's and would be nonsense against another.
+  `motionvm-parsec-testutil` for `gamedata_ds1()`, or
+  `motionvm-adgames-testutil` for `game_data()` — and closes its `//!` with
+  the one line every such file carries: *The game this file drives is
+  `<title>` (MOTION 16-bit),* or *(PARSEC),* or *(adgames).* The title is the
+  game's short form, the one prose uses. It is spelled out because the module
+  numbers, word names and ids the file asserts are that game's and would be
+  nonsense against another.
 - **A test save directory carries its game's slug.** `saves_dir` wipes what it
   hands back and one directory under `target/` serves the whole suite, so two
   files asking for the same bare name would delete each other's slots mid-run.
@@ -877,14 +917,15 @@ module. When code changes what is known, the docs move with it in the same
 change. Conventions:
 
 - Pages are laid out by family, then by engine generation and by game:
-  `docs/motion/motion32/`
-  and `docs/motion/motion16/` hold the format, VM and engine pages of the two
-  generations, `docs/motion/games/<game>/` the pages about
-  one game's own data and script library; `docs/parsec/formats/` and
+  `docs/motion/motion32/` and `docs/motion/motion16/` hold the format, VM and
+  engine pages of the two generations, `docs/motion/games/<game>/` the pages
+  about one game's own data and script library; `docs/parsec/formats/` and
   `docs/parsec/engine/` hold PARSEC's format and engine pages, and
-  `docs/parsec/games/ds1/` the game's. Every generation page carries a
-  one-line scope note under its title naming its engine and the game it
-  was measured on; every game page names its game the same way.
+  `docs/parsec/games/ds1/` the game's; `docs/adgames/formats/`,
+  `docs/adgames/engine/` and `docs/adgames/games/crazy/` hold adgames's. Every
+  generation page carries a one-line scope note under its title naming its
+  engine and the game it was measured on; every game page names its game the
+  same way.
 - Every page opens with a breadcrumb back to the documentation index and ends
   with a **See also** link list. A page carries an **Open questions** section
   when it has open questions; empty boilerplate sections are noise, not
@@ -896,7 +937,8 @@ change. Conventions:
   engine addresses refer to `ENGINE.EXE`'s *relocated* image for the 32-bit
   engine and to file offsets in `ENVIRO.EXE` for the 16-bit one;
   `docs/parsec/README.md` does the same for PARSEC, whose addresses are
-  offsets into the unpacked `XP01.EXE`.
+  offsets into the unpacked `XP01.EXE`, and `docs/adgames/README.md` for
+  adgames, whose addresses are preferred LE addresses of `CRAZY.EXE`.
 - **File sizes are decimal KB and MB**, everywhere a round figure is given —
   845 KB for a file of 845 467 bytes, 7.6 MB for one of 7 609 296. Exact byte
   counts are written out in full and grouped with thin spaces. Two

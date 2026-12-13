@@ -198,8 +198,8 @@ impl Engine {
                 .map(|d| d.handle),
             screen: self.display.current,
             pointer_shows: self.cursor_state.shows,
-            dialog_offset: self.dialogue.offset,
-            dialog_return: self.dialogue.return_node,
+            dialogue_offset: self.dialogue.offset,
+            dialogue_return: self.dialogue.return_node,
             palette: self.script_palette().raw,
             screens: self
                 .display
@@ -331,8 +331,8 @@ impl Engine {
         self.display.palette = motionvm_render::Palette::from_6bit(&anim.palette);
         self.scene.next_descriptor = anim.next_descriptor;
         self.cursor_state.shows = anim.pointer_shows;
-        self.dialogue.offset = anim.dialog_offset;
-        self.dialogue.return_node = anim.dialog_return;
+        self.dialogue.offset = anim.dialogue_offset;
+        self.dialogue.return_node = anim.dialogue_return;
         // In the per-screen scheme the number names a descriptor of the
         // active screen, as `ACTDESC` would resolve it.
         self.scene.selected_handle = anim.current;

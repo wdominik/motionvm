@@ -7,6 +7,13 @@
 //! line; what a platform owns — the window, the devices, the event loop —
 //! stays on the window's.
 
+mod audio;
+mod start;
+pub use audio::{AudioConfig, PcmClock, PcmSink};
+mod time;
+pub use start::{LaunchSwitch, LaunchValues, StartConfig};
+pub use time::{ExactDuration, LocalDateTime};
+
 pub use motionvm_render::{Frame, Framebuffer, Palette};
 
 /// How big a game's picture is, in its own pixels.
@@ -124,6 +131,17 @@ pub enum Key {
     Other,
 }
 
+/// A position in the game's own pixels: where the game asks the platform's
+/// pointer to go. The window maps it through the same scale and margins it
+/// draws the picture with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PointerPosition {
+    /// Horizontal game coordinate.
+    pub x: i32,
+    /// Vertical game coordinate.
+    pub y: i32,
+}
+
 /// A mouse button, as the platform names it.
 ///
 /// `non_exhaustive` like [`Key`]: a wheel or a middle button the contract
@@ -158,25 +176,12 @@ pub struct KeyPress {
     pub alt: bool,
 }
 
-/// Samples for the platform's audio device.
-///
-/// `fill` renders interleaved stereo, two `i16` per frame, at whatever rate
-/// the source was built for — the platform owns the device, learns the rate
-/// from it, and hands that rate to whoever builds the source. `Send`, because
-/// the platform moves the source onto its audio thread and calls `fill` from
-/// the device's callback; anything slow — file reading, parsing — belongs on
-/// the far side of whatever channel feeds the source.
-pub trait AudioSource: Send {
-    /// Renders the next `out.len() / 2` frames of interleaved stereo.
-    fn fill(&mut self, out: &mut [i16]);
-}
-
 /// A game a window can drive, whichever engine runs it.
 ///
 /// What a window needs: start it, step it, feed it input, take the picture
 /// and the palette, know how long a frame lasts, give it music and a place
 /// to save, ask whether it has ended. The methods with default bodies are
-/// the optional affordances — music, saving, a location request — which a
+/// the optional affordances — saving, a location request — which a
 /// game without the concept simply leaves alone. The engine behind
 /// it stays out of reach — a window that could reach in and move the game's
 /// state would be able to produce a picture the original never could.
@@ -220,19 +225,61 @@ pub trait Playable: Send {
     fn seed(&mut self, seed: u64) {
         let _ = seed;
     }
-    /// Begins the game the way it begins itself, and returns once the game
-    /// is parked in its own frame loop — everything after this is
-    /// [`Playable::step`]'s. Music, if any, is opened first — see
-    /// [`Playable::open_music`].
-    fn start(&mut self) -> Result<()>;
-    /// One step of the game — what the original engine's native loop does
-    /// once per frame.
-    fn step(&mut self) -> Result<()>;
+    /// Begins the game the way it begins itself, with what `config` fixes
+    /// for the whole run — the civil time its clock starts at, the values of
+    /// its launch switches, the rate its sound is rendered at — and returns
+    /// once the game is parked at its first wait. Everything after this is
+    /// [`Playable::step`]'s.
+    ///
+    /// The sound is ready before the first command, because a game's first
+    /// song can fire during its own startup. What startup's own waits cover
+    /// is rendered into `pcm`, and nothing more: no wait is invented before
+    /// the first step. A game with switches checks `config` against them with
+    /// [`StartConfig::validate`] before it runs anything.
+    fn start(&mut self, config: &StartConfig, pcm: &mut dyn PcmSink) -> Result<()>;
+    /// The rate the game wants its PCM rendered at, when it has one of its
+    /// own — `None`, the default body, lets the caller choose, and a window
+    /// chooses its device's, so nothing is resampled on the way out. Whatever
+    /// is chosen arrives in [`StartConfig`]; the game's own timing must not
+    /// depend on it. A game whose logic reads its own mixer is right at one
+    /// rate only: it names it here and refuses any other in `start`.
+    fn preferred_audio_rate(&self) -> Option<std::num::NonZeroU32> {
+        None
+    }
+    /// The game's own options, each a `--key` on the window's command line —
+    /// see [`LaunchSwitch`]. Asked after open, so a family offers a switch
+    /// only for the game that has it; the values arrive at
+    /// [`Playable::start`] and do not change after. The default body has none.
+    fn launch_switches(&self) -> &[LaunchSwitch] {
+        &[]
+    }
+    /// Runs the game on to its next wait: the wait last reported by
+    /// [`Playable::frame_duration`] is used up, the sound it covers is
+    /// rendered into `pcm`, and the game goes as far as the next one.
+    ///
+    /// Not necessarily one round of the original's loop. A long wait may be
+    /// split so its sound arrives in small pieces, and those extra steps must
+    /// neither count as the game's own ticks nor take input out of its
+    /// latches; a step may also end without a new picture. The sound a step
+    /// renders belongs to the wait it used up, so it comes before whatever
+    /// the game does at that wait's end.
+    fn step(&mut self, pcm: &mut dyn PcmSink) -> Result<()>;
     /// Hands the game the pointer's position, in the game's own coordinates.
     ///
     /// Delivered as it moves, not once a frame, so the pointer a game draws
     /// itself can follow the hand without waiting for the next step.
     fn pointer(&mut self, x: i32, y: i32);
+    /// Takes the position the game has asked the platform's pointer to jump
+    /// to, if it has — a mouse driver reset, say, that recenters the hand.
+    ///
+    /// The game has already moved its own pointer there when it asks; the
+    /// window moves the system's to match, once it has delivered the input it
+    /// was holding. A [`Playable::pointer`] call that arrives before the
+    /// window takes the request cancels it, because the hand has moved on
+    /// since. Taking it changes nothing else, and the default body never asks.
+    fn take_pointer_request(&mut self) -> Option<PointerPosition> {
+        None
+    }
     /// Hands the game one button transition — a press or a release, as the
     /// platform saw it.
     ///
@@ -269,8 +316,14 @@ pub trait Playable: Send {
     /// whole string per commit, where [`KeyPress::text`] carries only the
     /// single character a key translator wants. A game with no text field
     /// leaves it alone, which is the default body.
-    fn text(&mut self, text: &str) {
-        let _ = text;
+    /// `origin` is the key press delivered just before, when this text is
+    /// that key's typing, and `None` for text no single press typed, as an
+    /// input method commits it — which the shipped window never sends: it
+    /// keeps input methods off, since one would take keys into its
+    /// composition that a game expects to see. A game that already types
+    /// from [`KeyPress::text`] must not type this as well.
+    fn text(&mut self, text: &str, origin: Option<&KeyPress>) {
+        let _ = (text, origin);
     }
     /// The modifier keys' level state, delivered as it changes — for a game
     /// that reads "is Shift down *now*" on a click rather than on a press.
@@ -295,22 +348,10 @@ pub trait Playable: Send {
     /// window paces the loop as it likes. Asked after the step, never
     /// before it: a step may paint inside a word and then wait, and it is
     /// that wait the picture stands for.
-    fn frame_duration(&self) -> Option<std::time::Duration>;
-    /// Opens the game's music at the platform's device rate, answering the
-    /// source its audio thread renders — or `None` for a game with nothing
-    /// to play, which is the default body: no stream opens and nothing is
-    /// said, because silence by design is not a defect. An error is music
-    /// that *should* have come up and did not, and its message is what
-    /// "sound is off:" reports.
-    ///
-    /// Called **before** [`Playable::start`], because a game's first song
-    /// can fire during its own startup. Everything past the samples is the
-    /// family's own: how a song reaches the source, and in what shape, never
-    /// crosses this contract.
-    fn open_music(&mut self, rate: u32) -> Result<Option<Box<dyn AudioSource>>> {
-        let _ = rate;
-        Ok(None)
-    }
+    /// `Some` of zero is "go on at once", a step with no time in it, which
+    /// is not `None`. The units a game counts its waits in are its own
+    /// choice, and do not change once it has started.
+    fn frame_duration(&self) -> Option<ExactDuration>;
     /// Points saving and loading at a directory — the game's own, under the
     /// one given. Two games pointed at the same directory keep their slots
     /// apart, which they could not do if the caller chose the name. A game

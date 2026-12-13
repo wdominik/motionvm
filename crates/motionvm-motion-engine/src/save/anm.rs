@@ -48,8 +48,8 @@ pub(crate) struct Anim {
     /// of shown, and a game saved there comes back there
     /// ([`crate::cursor`]).
     pub(crate) pointer_shows: i32,
-    pub(crate) dialog_offset: i32,
-    pub(crate) dialog_return: i32,
+    pub(crate) dialogue_offset: i32,
+    pub(crate) dialogue_return: i32,
     pub(crate) palette: [u8; 768],
     pub(crate) screens: Vec<ScreenState>,
     /// `(from, to)` pairs, in the order `GFXVFLIP` was asked for them.
@@ -121,8 +121,8 @@ pub(super) fn write_globals(w: &mut Writer, a: &Anim) {
     w.option_i32(a.current.map(cell::signed));
     w.option_i32(a.screen.map(cell::signed));
     w.i32(a.pointer_shows);
-    w.i32(a.dialog_offset);
-    w.i32(a.dialog_return);
+    w.i32(a.dialogue_offset);
+    w.i32(a.dialogue_return);
     for byte in a.palette {
         w.u8(byte);
     }
@@ -259,8 +259,8 @@ struct Globals {
     current: Option<u32>,
     screen: Option<u32>,
     pointer_shows: i32,
-    dialog_offset: i32,
-    dialog_return: i32,
+    dialogue_offset: i32,
+    dialogue_return: i32,
     palette: [u8; 768],
 }
 
@@ -278,8 +278,8 @@ impl Globals {
             current: self.current,
             screen: self.screen,
             pointer_shows: self.pointer_shows,
-            dialog_offset: self.dialog_offset,
-            dialog_return: self.dialog_return,
+            dialogue_offset: self.dialogue_offset,
+            dialogue_return: self.dialogue_return,
             palette: self.palette,
             screens,
             flips,
@@ -295,8 +295,8 @@ fn read_globals(r: &mut Reader<'_>) -> Result<Globals> {
     let current = r.option_i32()?.map(cell::unsigned);
     let screen = r.option_i32()?.map(cell::unsigned);
     let pointer_shows = r.i32()?;
-    let dialog_offset = r.i32()?;
-    let dialog_return = r.i32()?;
+    let dialogue_offset = r.i32()?;
+    let dialogue_return = r.i32()?;
     let mut palette = [0u8; 768];
     palette.copy_from_slice(r.take(768)?);
     Ok(Globals {
@@ -304,8 +304,8 @@ fn read_globals(r: &mut Reader<'_>) -> Result<Globals> {
         current,
         screen,
         pointer_shows,
-        dialog_offset,
-        dialog_return,
+        dialogue_offset,
+        dialogue_return,
         palette,
     })
 }

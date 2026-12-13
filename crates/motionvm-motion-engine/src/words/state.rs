@@ -181,8 +181,8 @@ impl Engine {
             // register block the call filled. Falsches Spiel mit Eddie M.
             // reads it for the current issue number of the magazine it
             // advertises, Checker 2000 to stamp its high-score entries. The
-            // date is the machine's, read in UTC; a suite pins it with
-            // [`Engine::fix_date`].
+            // date is the machine's local one, from the start anchor and the
+            // run's own time; a suite pins it with [`Engine::fix_date`].
             Word::GIVEDATE => {
                 let (day, month, year) = self.today();
                 stack.push(day);

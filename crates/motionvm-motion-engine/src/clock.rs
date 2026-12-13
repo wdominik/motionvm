@@ -13,7 +13,8 @@
 //! engine's counter has no remainder to carry. See [`Engine::frame_duration`].
 
 use crate::Engine;
-use std::time::Duration;
+use motionvm_playable::ExactDuration;
+use std::num::{NonZeroU32, NonZeroU64};
 
 /// The master counter a build keeps time on: what a wait of ticks costs it,
 /// and what one of its counts is worth on the wall.
@@ -42,7 +43,10 @@ pub(crate) enum MasterClock {
 
 impl MasterClock {
     /// The PIT's input clock, in Hz.
-    const PIT_HZ: u64 = 1_193_182;
+    const PIT_HZ: NonZeroU64 = NonZeroU64::new(1_193_182).unwrap();
+
+    /// The unit-3 counter's rate, in Hz.
+    const UNIT3_HZ: NonZeroU32 = NonZeroU32::new(Engine::RAW_TICKS_PER_SECOND).unwrap();
 
     /// What a wait of `ticks` costs the counter: the first count at which
     /// the reading has reached `ticks`. A count below zero is no wait at all.
@@ -55,18 +59,19 @@ impl MasterClock {
     }
 
     /// The counter's rate, as counts per second over a denominator.
-    fn rate(self) -> (u64, u64) {
+    fn rate(self) -> (NonZeroU64, u64) {
         match self {
-            MasterClock::Unit3 => (u64::from(Engine::RAW_TICKS_PER_SECOND), 1),
+            MasterClock::Unit3 => (NonZeroU64::from(Self::UNIT3_HZ), 1),
             MasterClock::Milliseconds => (Self::PIT_HZ, 1193),
         }
     }
 
     /// How long `raw` counts last on the wall.
-    pub(crate) fn duration(self, raw: u64) -> Duration {
+    pub(crate) fn duration(self, raw: u64) -> ExactDuration {
         let (num, den) = self.rate();
-        let nanos = u128::from(raw) * 1_000_000_000 * u128::from(den) / u128::from(num);
-        Duration::from_nanos(u64::try_from(nanos).unwrap_or(u64::MAX))
+        // The longest wait a script can ask for, `i32::MAX` ticks, is some
+        // 10^10 counts, and a denominator of 1193 keeps it far inside a `u64`.
+        ExactDuration::new(raw.saturating_mul(den), num)
     }
 }
 
@@ -185,7 +190,7 @@ impl Engine {
     /// master ticks, 40.2 ms, so that game runs at 24.88 fps as the original
     /// does, not a rounder 25; the 16-bit frame of 13 ticks is 65 counts of a
     /// millisecond counter, 64.99 ms at the PIT's rate.
-    pub fn frame_duration(&self) -> Option<Duration> {
+    pub fn frame_duration(&self) -> Option<ExactDuration> {
         let raw = self.step_raw_ticks();
         (raw > 0).then(|| self.profile.clock.duration(raw))
     }
@@ -345,6 +350,7 @@ impl Engine {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use motionvm_playable::LocalDateTime;
 
     /// The spin's quantization, pinned to the values the original's
     /// arithmetic produces: `ceil(ticks × 51/10)` master ticks (`0x236FE`,
@@ -371,20 +377,53 @@ mod tests {
         assert_eq!(ms.raw_for_wait(13), 65);
         assert_eq!(ms.raw_for_wait(1), 5);
         assert_eq!(ms.raw_for_wait(-1), 0);
-        assert_eq!(ms.duration(65).as_micros(), 64_990);
-        assert_eq!(ms.duration(500).as_micros(), 499_923);
-        assert_eq!(MasterClock::Unit3.duration(1020).as_millis(), 1000);
+        assert_eq!(ms.duration(65).truncated().as_micros(), 64_990);
+        assert_eq!(ms.duration(500).truncated().as_micros(), 499_923);
+        assert_eq!(
+            MasterClock::Unit3.duration(1020).truncated().as_millis(),
+            1000
+        );
     }
 
     /// The whole-fade durations, through the public conversion: passes ×
     /// per-band duration.
     #[test]
     fn the_fades_last_what_the_arithmetic_says() {
-        let band = |ticks| MasterClock::Unit3.duration(MasterClock::Unit3.raw_for_wait(ticks));
+        let band = |ticks| {
+            MasterClock::Unit3
+                .duration(MasterClock::Unit3.raw_for_wait(ticks))
+                .truncated()
+        };
         // 31 passes at delay 1, 26 at delay 2, 6 at delay 10.
         assert_eq!((band(1) * 31).as_millis(), 182);
         assert_eq!((band(2) * 26).as_millis(), 280);
         assert_eq!((band(10) * 6).as_millis(), 300);
+    }
+
+    /// The exported operands reproduce the former nanosecond calculation
+    /// exactly when projected, including the largest script-supplied wait.
+    #[test]
+    fn exact_waits_preserve_operands_and_truncated_projection() {
+        for ticks in (0..10_000).chain([i32::MAX]) {
+            for clock in [MasterClock::Unit3, MasterClock::Milliseconds] {
+                let raw = clock.raw_for_wait(ticks);
+                let exact = clock.duration(raw);
+                let (units, rate) = match clock {
+                    MasterClock::Unit3 => ((u64::try_from(ticks).unwrap() * 51).div_ceil(10), 1020),
+                    MasterClock::Milliseconds => {
+                        (5 * u64::try_from(ticks).unwrap() * 1193, 1_193_182)
+                    }
+                };
+                assert_eq!(
+                    (exact.units(), exact.units_per_second().get()),
+                    (units, rate)
+                );
+                assert_eq!(
+                    exact.truncated().as_nanos(),
+                    u128::from(units) * 1_000_000_000 / u128::from(rate)
+                );
+            }
+        }
     }
 
     /// The three kinds, set and read: a set of 100 on kind 3 moves the
@@ -410,6 +449,21 @@ mod tests {
         assert_eq!(e.give_timer(unit3), Some(0));
         e.close_timer(unit3);
         assert_eq!(e.give_timer(unit3), None);
+    }
+
+    /// The date runs on the game's own clock from the anchor the platform
+    /// gave: the master counter's day crosses midnight, and a pinned date
+    /// stays put.
+    #[test]
+    fn the_date_runs_on_the_master_counter() {
+        let mut e = Engine::new(crate::Profile::motion32());
+        assert_eq!(e.today(), (1, 1, 2000), "the headless anchor");
+        e.set_start_time(LocalDateTime::from_ymd_hms_nano(1994, 10, 13, 23, 59, 59, 0).unwrap());
+        assert_eq!(e.today(), (13, 10, 1994));
+        e.master_ticks += u64::from(Engine::RAW_TICKS_PER_SECOND);
+        assert_eq!(e.today(), (14, 10, 1994));
+        e.fix_date(1, 4, 1995);
+        assert_eq!(e.today(), (1, 4, 1995));
     }
 
     /// The master counter moves by what a step is worth on its machine, and

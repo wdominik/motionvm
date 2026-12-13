@@ -22,14 +22,20 @@ members = [
     "crates/motionvm-parsec-engine",
     "crates/motionvm-parsec-tools",
     "crates/motionvm-parsec-testutil",
+    # The adgames family, behind its front door.
+    "crates/motionvm-adgames",
+    "crates/motionvm-adgames-formats",
+    "crates/motionvm-adgames-engine",
+    "crates/motionvm-adgames-tools",
+    "crates/motionvm-adgames-testutil",
     # The workspace's own rig: tests over the tree itself.
     "crates/motionvm-workspace-tests",
 ]
 
 [workspace.package]
-version = "0.17.1"
+version = "0.18.0"
 edition = "2024"
-rust-version = "1.88.0"
+rust-version = "1.97.0"
 license = "MIT"
 authors = ["wdominik"]
 repository = "https://github.com/wdominik/motionvm"
@@ -63,6 +69,11 @@ motionvm-parsec = { path = "crates/motionvm-parsec" }
 motionvm-parsec-formats = { path = "crates/motionvm-parsec-formats" }
 motionvm-parsec-engine = { path = "crates/motionvm-parsec-engine" }
 motionvm-parsec-testutil = { path = "crates/motionvm-parsec-testutil" }
+# The adgames family.
+motionvm-adgames = { path = "crates/motionvm-adgames" }
+motionvm-adgames-formats = { path = "crates/motionvm-adgames-formats" }
+motionvm-adgames-engine = { path = "crates/motionvm-adgames-engine" }
+motionvm-adgames-testutil = { path = "crates/motionvm-adgames-testutil" }
 
 # The OPL3 itself. A pure-Rust port of Nuked-OPL3 that tests itself bit-for-bit
 # against the C reference, so nothing is lost by not building C. Accuracy is
@@ -72,6 +83,11 @@ motionvm-parsec-testutil = { path = "crates/motionvm-parsec-testutil" }
 # LGPL-2.1-or-later, as every Nuked derivative is: handing out a linked binary
 # means letting the recipient relink it. NOTICE says what that obliges.
 nuked-opl3 = "0.1"
+# The local time, read once at launch for the games that ask DOS for the date
+# or the time: `std` knows the seconds since the epoch and no time zone. The
+# window's only; no engine reads a clock. MIT OR Unlicense.
+jiff = "1.1.1"
+
 # Sound output. Apache-2.0.
 cpal = "0.18"
 
@@ -111,7 +127,7 @@ softbuffer = "0.4"
 # it wants the `xdg-desktop-portal` service, which GNOME and KDE ship, and
 # falls back to `zenity`. Not the `gtk3` feature: that links GTK at build time
 # and would put a development package between a Linux checkout and a window.
-rfd = "0.17"
+rfd = "0.18"
 
 # Lints are declared here and switched on per crate with `[lints] workspace =
 # true`, which every member carries. Without that line in the member the table
@@ -145,10 +161,18 @@ unused_import_braces = "deny"
 unused_lifetimes = "deny"
 single_use_lifetimes = "deny"
 unnameable_types = "deny"
+redundant_imports = "deny"
 rust_2018_idioms = { level = "deny", priority = -1 }
 # Not `let_underscore_drop`. It fires on `let _ = tx.send(…)` — fifteen sites,
 # every one an error deliberately ignored — and the spellings it prefers,
 # `drop(…)` or `.ok()`, say less about why than `let _ =` does.
+
+# Cargo's own lint, stable from Cargo 1.100: a dependency no target of the
+# crate uses. An older Cargo passes over the table without a word, so this
+# holds wherever the toolchain is new enough — CI's runners included — and
+# the floor in `rust-version` does not have to rise for it.
+[workspace.lints.cargo]
+unused_dependencies = "deny"
 
 [workspace.lints.clippy]
 # The two groups that describe code which is probably wrong rather than code
@@ -209,8 +233,52 @@ string_slice = "deny"
 # long arms are methods of their own, a reader's phases are functions. What
 # stays long says why on an `#[expect]` — the three name tables in
 # `words/word.rs`, the two machines' primitive dispatch, the PARSEC runtime's
-# opener, and two tests that read as one scenario.
+# opener, two tests that read as one scenario, and in the adgames engine the
+# original routines that are that long themselves, mirrored branch for
+# branch: the child programs' main loops, the intro and dialogue dispatch,
+# and five room handlers.
 too_many_lines = "deny"
+# Each of these was at zero, or one fix from it, when it was switched on —
+# a guard against a kind of mistake, not a style the tree has to be moved
+# to. Byte order taken from the machine (`host_endian_bytes`) would make a
+# replay differ between computers; a case-sensitive `.DAT` test misses a
+# game copied off a CD in lower case; an `Instant` or `Duration` subtraction
+# can panic; a match that holds a lock through its arms, a `From` that can
+# panic, a `PathBuf::push` that silently replaces the whole path and a
+# `debug_assert!` with a side effect are bugs the compiler lets through.
+# The rest hold smaller versions of the same: a loop that can never end, a
+# `#[ignore]` with no reason, a path shown through `Debug`, a `{}` left in
+# a plain string, an `if` testing one call twice, an `Err(_)` arm that
+# swallows the error, a `Result` turned into `Option` and dropped, a
+# needless `Err(..)?`, a `.get(..).unwrap()` that is an index in disguise,
+# a whole-file read spelled by hand, a file type tested the wrong way, a
+# read into an empty buffer, a lock where an atomic or a `RefCell` does, a
+# float constant compared exactly, and a range check or a widening `as`
+# where `try_from` and `From` say it.
+host_endian_bytes = "deny"
+case_sensitive_file_extension_comparisons = "deny"
+unchecked_time_subtraction = "deny"
+significant_drop_in_scrutinee = "deny"
+fallible_impl_from = "deny"
+path_buf_push_overwrite = "deny"
+debug_assert_with_mut_call = "deny"
+infinite_loop = "deny"
+ignore_without_reason = "deny"
+unnecessary_debug_formatting = "deny"
+literal_string_with_formatting_args = "deny"
+same_functions_in_if_condition = "deny"
+match_wild_err_arm = "deny"
+unused_result_ok = "deny"
+try_err = "deny"
+get_unwrap = "deny"
+verbose_file_reads = "deny"
+filetype_is_file = "deny"
+read_zero_byte_vec = "deny"
+rc_mutex = "deny"
+mutex_atomic = "deny"
+float_cmp_const = "deny"
+checked_conversions = "deny"
+cast_lossless = "deny"
 
 # What is *not* switched on, and what each would cost. Counted on this tree
 # with
@@ -223,52 +291,52 @@ too_many_lines = "deny"
 #
 # `pedantic` — the shape matters more than the number:
 #
-#     324  must_use_candidate
-#     147  missing_errors_doc
-#      35  match_same_arms
-#      32  casts, every one inside a function named for it
+#     397  must_use_candidate
+#     241  missing_errors_doc
+#      46  casts, every one inside a function named for it
+#      44  match_same_arms
 #
 # The first is a mechanical `#[must_use]` pass. `missing_errors_doc` is
 # boilerplate this tree does not want: the `Result` type's own documentation
-# says what can go wrong, and repeating it at 147 sites would say it 147
+# says what can go wrong, and repeating it at 241 sites would say it 241
 # times less well. The casts are the ones `as_conversions` above already
 # accounts for, seen again by the lints that grade a cast by kind. What is
-# left below those is a few dozen objections of the kind the block above
-# took one by one — and it is where the next of them will come from.
+# left below those is objections of the kind the block above took one by
+# one, none past sixty — and it is where the next of them will come from.
 #
 # `nursery` — three lints are nearly all of it:
 #
-#    1061  use_self
-#     596  redundant_pub_crate
-#     266  missing_const_for_fn
+#    1593  redundant_pub_crate
+#    1117  use_self
+#     464  missing_const_for_fn
 #
-# `arithmetic_side_effects` — some 1770 outside the readers, most of them the
+# `arithmetic_side_effects` — some 2940 outside the readers, most of them the
 # engine's, whose arithmetic is the original's, wrapping where the original
 # wraps; this lint objects to all of it. It is on where a malformed file is
-# the adversary — the two families' `-formats` crates as crates and each
+# the adversary — the three families' `-formats` crates as crates and each
 # engine's savegame module as a module, each by its own attribute, because a
 # `[lints]` table that inherits the workspace's admits no other key — and not
 # worth that many `#[expect]` elsewhere.
 #
-# `indexing_slicing` — some 1060 outside the readers. Same shape: on in the
+# `indexing_slicing` — some 2340 outside the readers. Same shape: on in the
 # readers, where a truncated file is the adversary, and noise on a drawing
 # path whose bounds were computed two lines earlier.
 #
-# `missing_docs_in_private_items` — 1217, `absolute_paths` — 592,
-# `unseparated_literal_suffix` — 140, `shadow_unrelated` — 93: taste, at a
+# `missing_docs_in_private_items` — 3407, `absolute_paths` — 1133,
+# `unseparated_literal_suffix` — 241, `shadow_unrelated` — 193: taste, at a
 # scale where taste is a month's work.
 #
-# `unwrap_used` — 0 in `src/`, 721 over all targets. `expect_used` — 5 and
-# 1436, four of the five being the test-support crates' own and the fifth an
-# invariant of the PARSEC options pages. `panic` — 14 and 260, the fourteen
+# `unwrap_used` — 0 in `src/`, 3928 over all targets. `expect_used` — 6 and
+# 1891, five of the six being the test-support crates' own and the sixth an
+# invariant of the PARSEC options pages. `panic` — 20 and 342, the twenty
 # the test-support crates'. The gap is the whole point: the sources have
 # almost none, and the tests have all of them, because that is what a test
 # does. Clippy's `allow-*-in-tests` reaches `#[test]` functions and
 # `#[cfg(test)]` modules and not the helper functions an integration-test file
 # is mostly made of, so denying the three would put an exemption header on
-# eighty-odd test files to hold a line the sources already hold.
+# ninety-odd test files to hold a line the sources already hold.
 #
-# `must_use_candidate` — 324, and mechanical: every pure function would get
+# `must_use_candidate` — 397, and mechanical: every pure function would get
 # the attribute, which is more than the attribute means. `#[must_use]` is put
 # where ignoring the answer is a bug — `Error::located` — and not everywhere
 # a lint can see a value come back.

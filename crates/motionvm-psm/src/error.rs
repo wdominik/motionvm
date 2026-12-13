@@ -1,8 +1,8 @@
 //! Why a PSM 2 file could not be read, or the music could not come up.
 //!
 //! Only reachable at set-up and when a song is read: once a
-//! [`Player`](crate::Player) exists, nothing on the audio thread returns an
-//! error, because there is nobody there to report one to.
+//! [`Player`](crate::Player) exists, nothing on its render path returns an
+//! error, because a call that answers with samples has nowhere to put one.
 
 use std::fmt;
 

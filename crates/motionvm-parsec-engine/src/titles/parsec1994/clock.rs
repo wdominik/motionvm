@@ -43,6 +43,10 @@ use crate::num;
 
 /// Cycles of the PIT per second.
 const PIT_HZ: u64 = 1_193_182;
+/// The common time base of game and title: PIT cycles counted in dot
+/// clocks, so a timer tick and a retrace both fall on whole units.
+const TICK_BASE: std::num::NonZeroU64 =
+    std::num::NonZeroU64::new(PIT_HZ * super::RETRACE_DEN).unwrap();
 /// The three periods, in PIT cycles (`0x19F66`, `0x19F7F`, `0x19FA2`).
 const MS_PERIOD: u32 = 0x4A9;
 pub(crate) const TICK_PERIOD: u32 = 0x26D6;
@@ -83,8 +87,19 @@ impl Clock {
         }
     }
 
+    /// The timer period on the common game/title time base. Multiplying
+    /// both operands preserves `26D6h/PIT_HZ` while keeping the denominator
+    /// fixed when a title or ending uses the VGA retrace clock.
+    pub(crate) fn tick_duration() -> motionvm_playable::ExactDuration {
+        motionvm_playable::ExactDuration::new(
+            u64::from(TICK_PERIOD) * super::RETRACE_DEN,
+            TICK_BASE,
+        )
+    }
+
     /// How many nanoseconds a tick lasts, for the frame clock: `26D6h`
     /// cycles of the PIT.
+    #[cfg(test)]
     pub(crate) fn tick_nanos() -> u64 {
         u64::from(TICK_PERIOD) * 1_000_000_000 / PIT_HZ
     }
@@ -236,6 +251,28 @@ fn borrow(left: &mut u32, period: u32, cycles: u32) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn game_and_retrace_periods_preserve_operands_and_projection() {
+        let tick = Clock::tick_duration();
+        let retrace = super::super::title::frame_duration();
+        assert_eq!(
+            tick.units(),
+            u64::from(TICK_PERIOD) * super::super::RETRACE_DEN
+        );
+        assert_eq!(retrace.units(), super::super::RETRACE_NUM);
+        assert_eq!(tick.units_per_second(), retrace.units_per_second());
+        assert_eq!(
+            tick.units_per_second().get(),
+            PIT_HZ * super::super::RETRACE_DEN
+        );
+        assert_eq!(tick.truncated().as_nanos(), 8_332_341);
+        assert_eq!(retrace.truncated().as_nanos(), 14_268_123);
+        assert_eq!(
+            tick.truncated().as_nanos(),
+            u128::from(TICK_PERIOD) * 1_000_000_000 / u128::from(PIT_HZ)
+        );
+    }
 
     /// `[1C76h]` counts one per interrupt, and the frame pass takes the
     /// count whole: a pass right behind another takes none, a pass after

@@ -6,13 +6,13 @@ motionvm plays today:
 
 | Game | Year | Commissioned by | Made by | Directory | Engine |
 |---|---|---|---|---|---|
-| [*Im Netzwerk gefangen – Dunkle Schatten 2*](games/ds2/README.md) | 1996 | Bundesministerium des Innern | DigiTales GmbH, Hamburg, produced by Art Department WA GmbH, Bochum | `DS2` | **32-bit** — `ENGINE.EXE` V0.06.06/R109, 1996-10-22 |
-| [*Checker 2000*](games/checker/README.md) | 1996 | The AOK — the regional health insurers of the new federal states, as its texts speak for them | Promotion Software GmbH, Tübingen (attributed; the files name no studio) | `CHECKER` | **32-bit** — `ENGINE.EXE` V0.04.15/R78, the earlier build |
-| [*Die Enviro-Kids greifen ein*](games/enviro/README.md) | 1996 | Ministerium für Umwelt, Raumordnung und Landwirtschaft NRW | Art Department Werbeagentur GmbH | `ENVIRO` | **16-bit** — `ENVIRO.EXE`, 1996-08-27: the latest build |
-| [*Jeff Jet - Abenteuer InfoHighway*](games/jeffjet/README.md) | 1995 | Hewlett Packard GmbH | Promotion Software GmbH, Tübingen | `JEFFJET` | **16-bit** — `HPPLAY.EXE`: the third build |
-| [*Hilfe für Amajambere*](games/hfa/README.md) | 1995 | Bundesministerium für wirtschaftliche Zusammenarbeit und Entwicklung | ART DEPARTMENT WA GmbH, Bochum | `HFA` | **16-bit** — `BMZ.EXE`, 1995-06-05: the fourth build |
 | [*Victor Loomes – Das Spiel*](games/vloomes/README.md) | 1993 | LBS (Landesbausparkasse) | Promotion Software GmbH, Reutlingen | `VLOOMES` | **16-bit** — `LL.EXE`, 1993-05-20: the oldest build, and the earlier framing of the container |
 | [*Falsches Spiel mit Eddie M.*](games/eddiem/README.md) | 1994 | Gruner + Jahr, for the magazine *Stern* | via productions ag, by the published record — the files name no studio | `EDDIEM` | **16-bit** — `STERN.EXE`, 1994-10-06: the second build |
+| [*Hilfe für Amajambere*](games/hfa/README.md) | 1995 | Bundesministerium für wirtschaftliche Zusammenarbeit und Entwicklung | ART DEPARTMENT WA GmbH, Bochum | `HFA` | **16-bit** — `BMZ.EXE`, 1995-06-05: the fourth build |
+| [*Jeff Jet - Abenteuer InfoHighway*](games/jeffjet/README.md) | 1995 | Hewlett Packard GmbH | Promotion Software GmbH, Tübingen | `JEFFJET` | **16-bit** — `HPPLAY.EXE`: the third build |
+| [*Checker 2000*](games/checker/README.md) | 1996 | The AOK — the regional health insurers of the new federal states, as its texts speak for them | Promotion Software GmbH, Tübingen (attributed; the files name no studio) | `CHECKER` | **32-bit** — `ENGINE.EXE` V0.04.15/R78, the earlier build |
+| [*Die Enviro-Kids greifen ein*](games/enviro/README.md) | 1996 | Ministerium für Umwelt, Raumordnung und Landwirtschaft NRW | Art Department Werbeagentur GmbH | `ENVIRO` | **16-bit** — `ENVIRO.EXE`, 1996-08-27: the latest build |
+| [*Im Netzwerk gefangen – Dunkle Schatten 2*](games/ds2/README.md) | 1996 | Bundesministerium des Innern | DigiTales GmbH, Hamburg, produced by Art Department WA GmbH, Bochum | `DS2` | **32-bit** — `ENGINE.EXE` V0.06.06/R109, 1996-10-22 |
 
 Each game's own page carries what it is about, who made it and how each of
 those entries is evidenced — a credits table, a license file, a launcher's

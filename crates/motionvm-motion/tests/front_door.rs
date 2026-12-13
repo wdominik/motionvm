@@ -73,7 +73,7 @@ fn scratch(what: &str) -> std::path::PathBuf {
 }
 
 /// The whole way through the front door, on the real game: open, music at
-/// the device rate, start to the parked loop, a few frames, the picture —
+/// the configured rate, start to the parked loop, a few frames, the picture —
 /// every call the window makes, in the order it makes them. Needs the game's
 /// files and skips without them.
 ///
@@ -87,11 +87,10 @@ fn dunkle_schatten_2_plays_through_the_contract() {
     };
     let mut game = MOTION.open(&dir).expect("opens");
     assert_eq!(game.name(), "Im Netzwerk gefangen – Dunkle Schatten 2");
-    let source = game.open_music(44_100).expect("music comes up");
-    assert!(source.is_some(), "this family always answers a source");
-    game.start().expect("startup parks");
+    game.start(&motionvm_playable::StartConfig::default(), &mut ())
+        .expect("startup parks");
     for _ in 0..25 {
-        game.step().expect("a frame");
+        game.step(&mut ()).expect("a frame");
     }
     let size = game.display_size();
     let frame = game.frame();
@@ -121,9 +120,10 @@ fn a_run_says_what_it_walked_past() {
     // report is of the run and not of the game.
     assert!(game.diagnostics().is_empty(), "an unstarted game is silent");
 
-    game.start().expect("startup parks");
+    game.start(&motionvm_playable::StartConfig::default(), &mut ())
+        .expect("startup parks");
     for _ in 0..25 {
-        game.step().expect("a frame");
+        game.step(&mut ()).expect("a frame");
     }
     let notes = game.diagnostics();
     let inert = notes

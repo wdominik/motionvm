@@ -85,12 +85,12 @@ pub fn low8(cell: i32) -> u8 {
 /// A 16-bit memory cell as a signed quantity of its own width — a loop index
 /// on the 16-bit return stack, compared and stepped as the handler does.
 pub fn signed16(cell: u16) -> i16 {
-    i16::from_le_bytes(cell.to_le_bytes())
+    cell.cast_signed()
 }
 
 /// The reverse: a signed 16-bit quantity back into the cell that holds it.
 pub fn unsigned16(v: i16) -> u16 {
-    u16::from_le_bytes(v.to_le_bytes())
+    v.cast_unsigned()
 }
 
 /// An address inside the 16-bit machine's 64 KiB space, as the machine

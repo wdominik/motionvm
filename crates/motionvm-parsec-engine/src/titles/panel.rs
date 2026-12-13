@@ -281,7 +281,7 @@ impl Panel {
                 .find(|w| w[0] == 0xA0 && w[3..6] == [0xB4, 0x00, 0x05] && w[7] == 0)
                 .map(|w| w[6]);
             match (back, on) {
-                (Some(row), Some(n)) if !arms.windows(2).any(|w| w == [0x83, 0x3E]) => {
+                (Some(row), Some(n)) if !arms.array_windows::<2>().any(|&w| w == [0x83, 0x3E]) => {
                     (row, Some(n))
                 }
                 _ => return Err("the strip's back arrow scrolls in an unread way".into()),

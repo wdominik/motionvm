@@ -42,14 +42,28 @@ Once, before the first picture:
    `Box<dyn Playable>`. For a directory holding none of the family's games
    the error lists what every one of them would need; the window prints it
    or shows it in the folder dialog, so the words are the player's.
-3. **`seed`**, once, from the clock. A test never calls it and gets the
+3. **`launch_switches()`**, after opening, for the game's own options: each
+   a `LaunchSwitch` with a key, a label, a line of help and a default. The
+   window offers `--<key>` to turn one on and lists them under
+   `motionvm GAMEDIR --help`. A key is lowercase words and digits joined by
+   single hyphens, beginning with a letter, and may not be one of the
+   window's own flags; a flag the game does not declare, or one given twice,
+   is refused by name before anything starts. Asked after opening, so a
+   family offers a switch only for the game that has it. Most games have
+   none, which is the default body.
+4. **`seed`**, once, from the clock. A test never calls it and gets the
    same run every time — see *Determinism* below.
-4. **`open_music(rate)`**, before `start`, because a game's first song can
-   fire during its own startup. The rate is the device's; the answer is a
-   source for the audio thread, `None` for a game with nothing to play, or
-   an error that becomes the line "sound is off: …". Silence by design is
-   not a defect and gets no line.
-5. **`set_saves(dir)`** with the platform's data directory. Take a
+5. **`preferred_audio_rate()`**, only for a game that has a rate of its
+   own. The default body answers `None`, and the window then renders at its
+   device's rate, so nothing is resampled on the way out. Either way the rate
+   arrives in `StartConfig::audio`, with a quantum of about 10 ms; headless
+   callers get 44 100 Hz and 441 frames unless they set other nonzero values.
+   The game's timing must not depend on the rate it is rendered at. A game
+   whose logic reads its own mixer — Crazy Circus asks whether a sound is
+   still playing, and the answer is counted in the samples mixed — has one
+   rate it is right at: it names that rate here, refuses any other in
+   `start`, and the window converts to the device's on the way out.
+6. **`set_saves(dir)`** with the platform's data directory. Take a
    subdirectory of your own under it, named by the game, so two games
    pointed at the same directory keep their slots apart — and know that
    slugs are a workspace-wide namespace, shared with every other family.
@@ -57,9 +71,25 @@ Once, before the first picture:
    `motionvm_playable::resolve_dir` before comparing them and before
    creating anything: a relative path, a `..` or a symlink walks around a
    comparison of the paths as given.
-6. **`start`**, which runs the original's own startup and returns once the
-   game is parked in its frame loop. Everything after this is `step`'s.
-7. **`request_location(at)`**, only behind the window's `--loc` (and
+7. **`start(config, pcm)`**, which runs the original's own startup and
+   returns once the game is parked at its first wait. Everything after this
+   is `step`'s. `StartConfig` carries what is fixed for the whole run: the
+   switch values, the render rate and quantum, and the civil time the
+   game's clock starts at — a `LocalDateTime`, which the window reads once,
+   before startup. A test or a headless caller that wants the same
+   run every time uses `StartConfig::default()`, noon on 2000-01-01 with
+   every switch at its default.
+
+   A game that answers the time of day — DOS's date and time functions, a
+   clock on screen — reads it as that anchor advanced by its own simulated
+   time, `LocalDateTime::after`, and never asks the system again: a run
+   that passes midnight reaches the next day, and a run replayed from the
+   same anchor reads the same times. Open the sound before the first
+   command, since a game's first song can fire during its own startup, and
+   render whatever startup's waits cover into `pcm`. Sound that should have
+   come up and did not is a diagnostic, "sound is off", and not a reason to
+   refuse a game that is otherwise playable.
+8. **`request_location(at)`**, only behind the window's `--loc` (and
    `--entry`, for the way in), and after `start`: startup assigns the game's
    own first location, and the request goes through the game's own
    mechanism once that has happened, rather than around it. A game with no
@@ -67,28 +97,35 @@ Once, before the first picture:
    by name rather than dropping it.
 
 Then the loop, until `finished` answers true or the window closes:
-`step`, `frame_duration`, `frame`, present, wait — with input arriving
+`step(pcm)`, `frame_duration`, `frame`, present, wait — with input arriving
 between the calls, never during one. And once, on the way out,
 `diagnostics`.
 
 ## What one `step` must do
 
-One round of the original's native loop: what that program did once per
-frame — poll its input, run the script's controller, advance its timers by
-the ticks a frame is worth, draw. Not a millisecond, and not as much as it
-can: a step is the unit the original's own `DELAY` or its equivalent paced,
-and the window's whole pacing rests on a step meaning that. The MOTION
-engine's `Game::step` says what its frame is — the controller word, the
-descriptor walk, the drawer — and `!LTWAIT`-style waits in the scripts count
-these steps, not time.
+Run the game on to its next wait. Most of the time that is one round of the
+original's native loop: what that program did once per frame — poll its
+input, run the script's controller, advance its timers by the ticks a frame
+is worth, draw. Not a millisecond, and not as much as it can: a step ends
+where the original's own `DELAY`, or its equivalent, waited, and the
+window's whole pacing rests on that. The MOTION engine's `Game::step` says
+what its frame is — the controller word, the descriptor walk, the drawer —
+and `!LTWAIT`-style waits in the scripts count these rounds, not time.
+
+A step may also be less than a round: one band of a transition, a step
+with no time in it, or a slice of a long wait cut so its sound
+arrives in small pieces — see *Audio* below. Such a step need not paint
+anything, and it must not count as one of the game's own ticks or take
+input out of its latches. Each step uses up the wait reported before it;
+the next one is what `frame_duration` answers after it.
 
 A step owns its time. The game's clock advances by what the step covers,
 and by nothing else: no call reads the wall clock anywhere on the engine's
 side, which is the rule the next section and *Determinism* both rest on.
 
-A step reads its input out of the latches the window filled since the last
-one — see *Input* — and takes what it takes: one keystroke off the buffer,
-the buttons' level, the pointer where it stands.
+A round of the native loop reads its input out of the latches the window
+filled since the last one — see *Input* — and takes what it takes: one
+keystroke off the buffer, the buttons' level, the pointer where it stands.
 
 A step that cannot go on stops the game. `Err` from `step` becomes "the
 game stopped: …" and the window exits; a path the engine has not read or
@@ -128,8 +165,28 @@ savegame written — still lets the window draw and read events. Do not batch
 on the engine's side; answer each step's own duration and let the window add
 them up.
 
-`None` means "no wait at all", and the window then paces the loop at
-twenty-five pictures a second rather than free-running. Every game this tree
+The answer is an `ExactDuration`: a count of units and how many of them
+make a second, both the original's own. A wait of 41 ticks of a 1 020 Hz
+counter is `41 / 1020`, not 40.196 ms; a game with waits on two clocks
+answers both over a common denominator, and keeps that denominator for the
+whole run. Nothing is rounded on the engine's side. The window converts to
+its own clock exactly and carries the fraction of a nanosecond from one wait
+to the next, so a run does not drift from the original's pace however long
+it is — which a sum of rounded waits would. `ExactDuration::truncated` is
+for a single interval read on its own, in a test or a message, and never
+for pacing.
+
+The window keeps its deadlines on the game's time too. A wake-up that comes
+late is made up by the next batch, because a sound device plays in real time
+and a game that fell behind it would run the sound dry; only a stall longer
+than a tenth of a second is dropped instead of caught up, since catching it up
+would turn it into fast-forward. While F12 holds the picture, no step runs and
+no time passes for the game.
+
+`Some` of zero is "go on at once", a continuation with no time in it,
+under the same two guards. `None` is "no wait at all": the window then paces
+the loop at twenty-five pictures a second rather than free-running, and that
+pace is the window's own, not time on the game's clock. Every game this tree
 ships asks for a real duration from its first frame on, because its startup
 sets the pace before a window ever asks; a family should do the same.
 
@@ -168,7 +225,26 @@ literally; a translator with no test is how cursor keys end up on the floor.
 `key_up`, `wheel`, `text` and `modifiers` have default bodies that do
 nothing. Take the ones the engine reads — a game that reads held keys needs
 the releases, one with a text field needs the typed stream — and leave the
-rest alone.
+rest alone. `text(text, origin)` arrives right after the `key_down` that
+typed it, with that press as `origin`. `None` is for text no single press
+typed, as an input method commits it; the shipped window keeps input
+methods off, since one would take keys into its composition that a game
+expects to see, so it never sends `None`. The window supplies the control characters
+for Escape, Enter, Backspace and Space where a platform reports no text for
+them, so a game reading the typed stream sees every key it would have seen
+under DOS. `origin` is what lets a game tell a command chord from typing.
+Read characters from one place or the other: a game that queues both
+`KeyPress::text` and this stream types every letter twice.
+
+**`take_pointer_request()`** is for a game that moves the pointer itself,
+as a DOS mouse driver reset recenters it. The game moves its own pointer at
+once, as part of the step, and asks the window to move the system's to
+match; the window takes the request after it has delivered the input it was
+holding, and never during a step. A `pointer` call that arrives before then
+cancels an older request, because the hand has moved on since. The window
+maps the target back through the picture's scale and margins, and taking
+the request changes nothing in the game. A headless driver takes it at the
+same moment and has no pointer to move. The default body never asks.
 
 ## `frame`: the picture and its palette
 
@@ -181,18 +257,57 @@ them, so a family whose original switches modes mid-run renders into one
 size and says so — the MOTION engine refuses a second size at `TOGFX`
 rather than change it.
 
+## Audio: the game renders its own sound
+
+The game makes its sound as its time passes, the way it makes its
+pictures: `start` and `step` write finished stereo frames into the
+`PcmSink` they are handed, at the rate `StartConfig::audio` fixed. The
+window only carries those frames to a device. Render every one of them even
+when nobody listens — a window without a device, a headless run handing
+`&mut ()` — because a game whose sound decides anything, a line of dialogue
+that has to finish before the next, must decide it the same way either way.
+
+The sound a step renders is the sound of the wait it used up: render that
+interval first, then do what the game does at its end. A wait seldom comes
+out at a whole number of samples, so carry the fraction to the next one,
+and render nothing for a wait of zero or for `None`, which is no game time.
+A wait longer than `quantum_frames` is cut into steps of at most that many
+samples, so the sound reaches the window in small pieces rather than half a
+second at once; those extra steps are not the game's own ticks. `PcmClock`
+does all of this arithmetic for a front door whose engine steps from one
+native wait to the next — `PcmClock::advance` is the whole of such a
+front door's `step`, and MOTION's and PARSEC's use it. adgames's engine
+mixes its own sound on the program's hardware clock, so its front door cuts
+that clock's stretches into quanta itself, between two hardware events.
+
+What happens after the sink is the window's affair and no family's. It starts
+playing once 40 ms of sound are queued — or two of the device's blocks, where
+the device asks for larger ones — cuts a queue that stays above that for a
+tenth of a second, behind a device that stalled, back to it, and counts the
+frames it had to drop or play as silence, which it reports on the way out.
+Because the device plays by its own clock and the window paces the game by the
+system's, it also trims its waits by a thousandth while the queue's average
+strays from where it settles: the game's time stays exact, and only its pace
+on the wall follows the device by those few parts in a million. The game's
+step and the device's callback never wait for each other. It renders at the
+device's own rate unless the game names one, so nothing is resampled on the
+way out; where a rate is named and differs from the device's, it interpolates.
+F12 stops the game and its sound together, and the queue starts afresh when
+play resumes. None of this is the original's hardware: it is how a window
+plays finished sound, and a family never sees it.
+
 ## Threads, and what `Send` promises
 
-Two threads touch a family's code. The **event thread** calls everything on
-`Playable`, opening included today; `Send` on the trait is the promise that
-opening — the slowest thing a window does — may move to a worker the day a
-window wants a splash screen, and move the game back. The **audio thread**
-calls `AudioSource::fill` from the device's callback: the source is moved
-there, hence `Send` on it too, and everything slow — file reading, parsing,
-a song being started — belongs on the far side of whatever feeds it. The
-MOTION family hands the engine a sink and the audio thread a source, pairs
-the two in its front door, and sends a song across as bytes; the engine
-never learns a codec and the audio crate never learns an engine.
+One thread at a time calls a family's code, and today that is the window's
+**event thread**: it opens the game, delivers input, steps it — and with
+every step renders its sound. `Send` on `Playable` is the promise that
+opening, the slowest thing a window does, may move to a worker the day a
+window wants a splash screen, and move the game back. The window's **audio
+thread** never touches a family: it drains the queue of finished frames
+into the device's callback, and nothing of a family's — no player, no
+parser, no song — crosses to it. A family that splits its sound across a
+channel, as MOTION and PARSEC do between engine and player, keeps both ends
+on the game's side of the contract.
 
 The error type is boxed and `Send + Sync`, and its `Display` output is what
 a player reads — so a family keeps a rich error of its own behind it, and
@@ -216,8 +331,9 @@ twice.
 
 ## Determinism
 
-The engine reads no wall clock, its random numbers come from a seed, no
-hash map sits on a drawing path, and directories are walked sorted. A given
+The engine reads no wall clock — its civil time is the start anchor
+advanced by its own time — its random numbers come from a seed, no hash map
+sits on a drawing path, and directories are walked sorted. A given
 input state renders a given frame, every time. That is what lets anyone with
 a copy of a game render a scene before and after a change and trust the
 difference, and it is the main way this tree's drawing is verified. `seed`

@@ -153,7 +153,7 @@ impl Engine {
     /// and the descriptor's own callback switches it off on the next frame.
     /// Same mechanism as `SETT1`, which is why it needed the `SDWAIT` callback
     /// before any of this could work.
-    pub(crate) fn dialog_waiting(
+    pub(crate) fn dialogue_waiting(
         &mut self,
         vm: &mut m32::Vm,
         order: u32,
@@ -240,9 +240,9 @@ impl Engine {
     ///
     /// Without a fresh left press in the scene, a fresh right press over the
     /// bar (0x7e52e) puts the item menu up instead, mode 17 — see
-    /// [`Self::dialog_item_menu`]. Either way every speaker then hears 4
+    /// [`Self::dialogue_item_menu`]. Either way every speaker then hears 4
     /// (0x7e669).
-    pub(crate) fn dialog_picking(&mut self, vm: &mut m32::Vm, order: u32) -> Result<bool> {
+    pub(crate) fn dialogue_picking(&mut self, vm: &mut m32::Vm, order: u32) -> Result<bool> {
         let o = |off: u32| Self::field(order, off);
         let table = vm.mem.fetch(o(SPEAKERS))?;
         let count = Self::speakers(vm, table)?;
@@ -331,7 +331,7 @@ impl Engine {
     /// over those two, which sets the verb, takes the strip down and leaves
     /// mode 18; a fresh right press with the first gate clear takes the strip
     /// down and goes back to the answers, mode 14 (0x7e997).
-    pub(crate) fn dialog_item_menu(&mut self, vm: &mut m32::Vm, order: u32) -> Result<bool> {
+    pub(crate) fn dialogue_item_menu(&mut self, vm: &mut m32::Vm, order: u32) -> Result<bool> {
         let o = |off: u32| Self::field(order, off);
         let (screen, base) = (
             cell::signed(vm.mem.fetch(o(BAR_SCREEN))?),
@@ -357,7 +357,7 @@ impl Engine {
     /// mode 98, `EXECORDER` on the verb, the item and the flag, and the picked
     /// word after it. Mode 98 hands back to the answers when the order is
     /// done (0x7ea53).
-    pub(crate) fn dialog_item_order(&mut self, vm: &mut m32::Vm, order: u32) -> Result<bool> {
+    pub(crate) fn dialogue_item_order(&mut self, vm: &mut m32::Vm, order: u32) -> Result<bool> {
         let o = |off: u32| Self::field(order, off);
         if menu::walk_done(vm, order)? {
             vm.mem.store(o(MODE), 98)?;
@@ -378,7 +378,7 @@ impl Engine {
     /// `EXECORDER` asked for a line, now told there will not be another — the
     /// pointer comes back, and the block drops to mode 0 so `?DIALON` reports
     /// the conversation as over.
-    pub(crate) fn dialog_over(&mut self, vm: &mut m32::Vm, order: u32) -> Result<bool> {
+    pub(crate) fn dialogue_over(&mut self, vm: &mut m32::Vm, order: u32) -> Result<bool> {
         self.order_callback(vm, order, 0x50, &[-1])?;
         self.show_pointer();
         vm.mem.store(Self::field(order, 0x0c), 0)?;

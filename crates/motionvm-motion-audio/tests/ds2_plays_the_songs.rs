@@ -293,7 +293,7 @@ fn the_loop_takes_every_track_back() {
 /// [`Event`] has three variants that own a `Vec` — `SysEx`, `BranchPoint` and
 /// `Branch` — and the sequencer clones the event it is about to dispatch. For
 /// every other variant that clone is a handful of bytes and costs nothing; for
-/// those three it is a heap allocation, and one on the audio thread.
+/// those three it is a heap allocation, and one on the render path.
 ///
 /// So the claim "it does not allocate once a song is running" rests on which of
 /// them occur, and how often. This counts them rather than assuming.

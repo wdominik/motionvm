@@ -1,10 +1,10 @@
 //! Why the music could not be started.
 //!
 //! Only reachable at set-up: once a [`Player`](crate::m32::Player) exists, nothing
-//! on the audio thread returns an error, because there is nobody there to
-//! report one to. What that path does instead is documented on the functions
-//! that do it — a malformed song loses a track, an out-of-range velocity is
-//! masked, and both are recorded rather than raised.
+//! on its render path returns an error, because a call that answers with
+//! samples has nowhere to put one. What that path does instead is documented
+//! on the functions that do it — a malformed song loses a track, an
+//! out-of-range velocity is masked, and both are recorded rather than raised.
 
 use std::fmt;
 

@@ -1,0 +1,20 @@
+[package]
+name = "motionvm-adgames-engine"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+description = "The Crazy Circus runtime: the program's rooms, dialogue, inventory and child programs on exact PIT, VGA and sound-card time"
+
+[dependencies]
+motionvm-adgames-formats.workspace = true
+motionvm-opl.workspace = true
+
+[dev-dependencies]
+motionvm-adgames-testutil.workspace = true
+
+[lints]
+workspace = true

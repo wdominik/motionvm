@@ -226,7 +226,7 @@ business over the undamaged files.
 
 Beyond the opening paths named above, interaction, dialogue, walking, savegames,
 the verb menu and most locations have not been compared against a recording —
-Checker 2000's story scenes past the schoolyard and its twenty mini-games
+Checker 2000's story scenes past the schoolyard and its twenty minigames
 among them, its speech only as far as its three first files' frames, and its
 sound effects — the samples that sound beside the voice, and the two the
 beach and the schoolyard loop under a passage — read out of the sound

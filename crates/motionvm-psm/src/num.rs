@@ -42,11 +42,11 @@ pub(crate) fn split(v: u32) -> [u16; 2] {
 
 /// A driver word read signed, the way a `js` after a `cmp` reads it.
 pub(crate) fn signed(w: u16) -> i16 {
-    i16::from_le_bytes(w.to_le_bytes())
+    w.cast_signed()
 }
 
 /// A loop count as the driver reads it: unsigned, so `-1` is `0xFFFF` and
 /// endless.
 pub(crate) fn passes(loops: i16) -> u16 {
-    u16::from_le_bytes(loops.to_le_bytes())
+    loops.cast_unsigned()
 }

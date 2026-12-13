@@ -18,31 +18,31 @@
 /// A word read signed: the same sixteen bits, the way `jl` and `imul` read
 /// them.
 pub(crate) fn signed(word: u16) -> i16 {
-    i16::from_le_bytes(word.to_le_bytes())
+    word.cast_signed()
 }
 
 /// A signed quantity back into the word that holds it — what a `mov` of a
 /// register into memory does, which knows nothing of a sign.
 pub(crate) fn unsigned(v: i16) -> u16 {
-    u16::from_le_bytes(v.to_le_bytes())
+    v.cast_unsigned()
 }
 
 /// A byte read signed: the operand of `push imm8`, which the processor
 /// sign-extends.
 pub(crate) fn signed8(byte: u8) -> i8 {
-    i8::from_le_bytes(byte.to_le_bytes())
+    byte.cast_signed()
 }
 
 /// Thirty-two bits read signed: a code point the keyboard hands over, or a
 /// remainder small enough that the sign bit is clear.
 pub(crate) fn signed32(bits: u32) -> i32 {
-    i32::from_le_bytes(bits.to_le_bytes())
+    bits.cast_signed()
 }
 
 /// Thirty-two signed bits read unsigned: a sign-extended word (`cwd`) added
 /// into a 32-bit sum, as the savegame's checksum does.
 pub(crate) fn unsigned32(v: i32) -> u32 {
-    u32::from_le_bytes(v.to_le_bytes())
+    v.cast_unsigned()
 }
 
 /// The low byte of a word: what a byte register keeps of the register it

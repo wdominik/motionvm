@@ -106,16 +106,15 @@ order are the same.
 
 ## Sound
 
-**An effect is heard from the audio buffer after the step that asked for
-it.** In the original the call reaches `DMABLAST.DRV` at once, and the
-driver's double buffer makes it heard from the first byte of the block
-after the next — or at once, into a standing mixer
-([music](engine/music.md#when-an-effect-is-heard)). Here the game asks on
-its own thread and the audio thread takes the request when it starts its
-next buffer; from there the mixer's blocks decide as they do there. So an
-effect, a `StopAll` and a song's start land up to one platform audio
-buffer later than the step that made them, and on the block grid from
-there. Nothing in the game waits on the sound, so nothing else moves.
+**The sound is heard about 40 ms after the picture of the same moment.** An
+effect, a `StopAll` and a song's start take effect on the first sample after
+the step that asked for them, and from there the mixer's blocks decide as
+they do in the original ([music](engine/music.md#when-an-effect-is-heard)).
+But the game renders its sound as its time passes and the window queues it
+for the device, and the queue starts playing once it holds 40 ms — more
+behind a device that asks for larger blocks; so everything is heard that
+much later than its picture is shown. Nothing in the game waits on the
+sound, so nothing else moves.
 
 **The digital side and the OPL are added at one fixed level.** The card
 mixed its DAC and its OPL in analog, and no file records the balance; the

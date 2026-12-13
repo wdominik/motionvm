@@ -241,11 +241,11 @@ impl Conversation<m32::Vm> for Engine {
             // screen, 16 is the end of it. `?DIALON` reports exactly this
             // range, 12 to 18, which is how a location waits for a
             // conversation to finish.
-            12 | 13 => self.dialog_waiting(vm, order, mode == 13),
-            14 => self.dialog_picking(vm, order),
-            16 => self.dialog_over(vm, order),
-            17 => self.dialog_item_menu(vm, order),
-            18 => self.dialog_item_order(vm, order),
+            12 | 13 => self.dialogue_waiting(vm, order, mode == 13),
+            14 => self.dialogue_picking(vm, order),
+            16 => self.dialogue_over(vm, order),
+            17 => self.dialogue_item_menu(vm, order),
+            18 => self.dialogue_item_order(vm, order),
             // 15 is the quit line — a last line on screen, then every speaker
             // hears 3 and the mode falls to 16 (0x7e6d0). One routine enters
             // it, 0x7b120, and nothing in the engine calls, jumps to or points

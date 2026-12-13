@@ -2,7 +2,7 @@
 //!
 //! ```text
 //! Song ─▶ Sequencer ─ MIDI ─▶ Fm ─ registers ─▶ Chip ─▶ stereo samples
-//!         120 Hz              the driver        OPL3     the device's rate
+//!         120 Hz              the driver        OPL3     the output rate
 //! ```
 //!
 //! The three parts are the three pieces of the original: the HMI sequencer
@@ -10,9 +10,11 @@
 //! module adds is the one thing none of them carries — a clock that says when
 //! the next sequencer tick falls, counted in output samples.
 //!
-//! **It is written to run in an audio callback.** After the first few notes it
-//! does not allocate: the message and register buffers are kept and reused, and
-//! the sequencer's own queue is unlinked in place. The two things that do
+//! **It renders without allocating.** It is called a few hundred samples at a
+//! time for as long as a game runs, and it stays fit for an audio callback.
+//! After the first few notes it does not allocate: the message and register
+//! buffers are kept and reused, and the sequencer's own queue is unlinked in
+//! place. The two things that do
 //! allocate are starting a song (the caller hands over a parsed [`Song`], and
 //! the previous one is dropped here) and a song's loop point, which happens
 //! once every half minute or so.
@@ -26,8 +28,8 @@
 //! `the_shipped_songs_hold_no_event_that_allocates_per_note` is that count, and
 //! it fails if a song ever turns up that breaks it.
 //!
-//! **Nothing on this path panics.** There is nobody to report to from the audio
-//! thread, so the two values that could arrive out of range from a damaged song
+//! **Nothing on this path panics.** A render has nobody to report to, so the
+//! two values that could arrive out of range from a damaged song
 //! are handled where they are read instead: a velocity above 127 is masked
 //! (see `Fm::level`) and a track that chains events without end is stopped and
 //! recorded (see [`Sequencer::runaway`](crate::m32::Sequencer::runaway)).
@@ -44,9 +46,8 @@ use motionvm_motion_formats::m32::hmi::Song;
 
 /// A song, the driver above it and the chip below, filling a sample buffer.
 ///
-/// This is what the audio callback owns. Everything it needs is inside it: no
-/// locks, no shared state, and one channel from the game thread carrying whole
-/// songs in.
+/// This is what renders. Everything it needs is inside it: no locks, no
+/// shared state, and the songs handed in whole by whoever owns it.
 pub struct Player {
     chip: Chip,
     fm: Fm,
@@ -146,8 +147,9 @@ impl Player {
     pub fn new(rate: u32, driver: &Driver, melodic: &Bank, drums: &Bank) -> Result<Self> {
         // Rejected here rather than defended against below: with a rate of zero
         // the tick period works out to zero, `frames_to_tick` answers zero
-        // forever, and the mixing loop makes no progress. That is a hang on the
-        // audio thread, which is worse than anything it could be mistaken for.
+        // forever, and the mixing loop makes no progress. That is a hang in
+        // the middle of a game's step, worse than anything it could be
+        // mistaken for.
         if rate == 0 {
             return Err(Error::ZeroRate);
         }

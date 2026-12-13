@@ -443,10 +443,16 @@ to hand out, and the largest shipped songs ask for exactly fifteen besides
 the drums, so no shipped song reaches that path.
 ([HMI songs](motion32/formats/hmi.md#channels-are-handed-out))
 
-**The three parts run with a clock between them, in an audio callback.** After
-the first few notes nothing on that path reaches the allocator; songs are parsed
-on the game thread and sent across. With no output device, no supported format
-or no driver, the game says so once and plays on in silence.
+**The three parts run with a clock between them.** The rebuild counts the
+sequencer's ticks in output samples, rendered step by step as the game's time
+passes, where the original took a timer interrupt. After the first few notes
+nothing on that path reaches the allocator; songs are parsed when the game
+starts them and handed over whole. With no output device the window says so
+and the game plays on unheard; with no driver, or one that will not read, the
+game reports it on the way out and plays on in silence. The window queues the
+finished sound for the device and starts playing once 40 ms are there —
+more behind a device that asks for larger blocks — so a song or a sample is
+heard that much after the picture of the moment it started.
 ([Audio](motion32/engine/audio.md))
 
 ## The FM driver
@@ -464,6 +470,15 @@ the switch-on sequence, every note, every steal. That needs a recording of the
 original, so it is a result reported rather than something a reader can re-run.
 
 ## The 16-bit machine
+
+**`GIVEDATE`'s date runs on the game's own clock.** The handler (`STERN.EXE`
+`0cd3:37d9`) is DOS function 2Ah, the machine's local date at the moment of
+the call. Here the window reads the local time once, at launch, and the
+master counter carries it on: a game played past midnight reaches the next
+day, but a run held by F12, or stalled, falls behind the wall by as long.
+The one caller is Falsches Spiel mit Eddie M.'s `STNR`, which turns the date
+into the week's issue number of the magazine; a suite pins the date so a
+scene composes the same on any day ([kernel words](motion16/vm/kernel-words.md)).
 
 **A palette cycle stays inside the palette.** `SETCYCLE`'s tick (`0104:536d`
 in `LL.EXE`) indexes its two 768-byte tables with whatever range the script
@@ -677,14 +692,6 @@ plays through it: nothing in shipped play would sound through it. `ENVIRO.EXE` c
 the first half alone (`1696:0357`), and no game of that build calls the word.
 ([PSM 2 music](motion16/formats/psm-music.md),
 [open questions](open-questions.md#motion-16-bit))
-
-**`GIVEDATE` answers the UTC date.** The handler (`STERN.EXE` `0cd3:37d9`)
-is DOS function 2Ah, the machine's local date; `std` has the seconds since
-the epoch and no time zone, and a dependency for the zone would buy a day's
-difference in the hours either side of midnight and nothing else. The one
-caller is Falsches Spiel mit Eddie M.'s `STNR`, which turns the date into the
-week's issue number of the magazine; a suite fixes the date so a scene
-composes the same on any day ([kernel words](motion16/vm/kernel-words.md)).
 
 ## See also
 

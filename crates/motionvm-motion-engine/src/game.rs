@@ -932,7 +932,7 @@ where
     /// for its real pace during its own startup — `25 DELAY` in the 32-bit
     /// bootstrap, `15 DELAY` in the 16-bit one — and startup runs before a
     /// window ever asks.
-    pub fn frame_duration(&self) -> Option<std::time::Duration> {
+    pub fn frame_duration(&self) -> Option<motionvm_playable::ExactDuration> {
         self.engine.frame_duration()
     }
 

@@ -240,7 +240,7 @@ mod tests {
                 let dst = scaled_extent(src, scale);
                 for (what, v) in [("columns", columns(src, dst)), ("rows", rows(src, dst))] {
                     assert_eq!(v.len(), usize::from(dst), "{what} {src}->{dst}");
-                    for w in v.windows(2) {
+                    for w in v.array_windows::<2>() {
                         assert!(w[1] >= w[0], "{what} {src}->{dst} went back: {v:?}");
                     }
                     if let Some(&last) = v.last() {
