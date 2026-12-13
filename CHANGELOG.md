@@ -6,6 +6,28 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.18.1] - 2026-12-13
+
+### Added
+
+- **A ready-made build for Linux.** Every release carries
+  `motionvm-x.y.z-linux-x86_64.tar.gz` beside the Windows and macOS zips:
+  one `motionvm` for 64-bit x86, built against Ubuntu 22.04's glibc, so it
+  starts on Ubuntu 22.04, Debian 12, Fedora 36 and later. It plays through
+  ALSA and opens its window under Wayland or X11.
+
+### Fixed
+
+- CI's `msrv` job compiles on the floor it names. `rust-toolchain.toml`
+  outranks `rustup default`, so since the job was added it had installed
+  the floor's toolchain and then compiled on the runner's stable, as rustup
+  said in its log; it now names the toolchain in `RUSTUP_TOOLCHAIN`, which
+  outranks the file.
+- CI's actions are on their current releases and pinned to commit hashes,
+  which Dependabot keeps current once a month. The workflows' token is
+  read-only, and writes only in the job that drafts a release; the release
+  builds compile without a shared cache, from the tag alone.
+
 ## [0.18.0] - 2026-12-13
 
 **Crazy Circus plays, on adgames, a third engine family, and every game now
@@ -2171,7 +2193,8 @@ behaves as the engine did. See `docs/verification.md`.
   passed. CI runs formatting, lints, tests and documentation on Linux, macOS
   and Windows.
 
-[Unreleased]: https://github.com/wdominik/motionvm/compare/v0.18.0...HEAD
+[Unreleased]: https://github.com/wdominik/motionvm/compare/v0.18.1...HEAD
+[0.18.1]: https://github.com/wdominik/motionvm/releases/tag/v0.18.1
 [0.18.0]: https://github.com/wdominik/motionvm/releases/tag/v0.18.0
 [0.17.1]: https://github.com/wdominik/motionvm/releases/tag/v0.17.1
 [0.17.0]: https://github.com/wdominik/motionvm/releases/tag/v0.17.0

@@ -1003,11 +1003,12 @@ past decisions.
 
 ## Releasing
 
-A release is a tag `vX.Y.Z` on `main` plus the two zips
+A release is a tag `vX.Y.Z` on `main` plus the three archives
 `.github/workflows/release.yml` builds from it — a self-contained
-`motionvm.exe` and a universal `motionvm.app`. The workflow runs on the tag
-and ends in a **draft** release; a person reads the draft and publishes it.
-Nothing is released by a push alone.
+`motionvm.exe`, a universal `motionvm.app` and a `motionvm` for x86-64 Linux,
+built against Ubuntu 22.04's glibc. The workflow runs on the tag and ends in a
+**draft** release; a person reads the draft and publishes it. Nothing is
+released by a push alone.
 
 1. **Bump the version.** `version` in `[workspace.package]` in `Cargo.toml`,
    following semver — while the major is 0, a change to the command line is a
@@ -1022,13 +1023,13 @@ Nothing is released by a push alone.
    vX.Y.Z`. The workflow refuses a tag that does not match the Cargo version,
    so a tag cannot lie about its contents, and it takes the release notes from
    the CHANGELOG section of that version, so a missing section fails it too.
-4. **Publish.** Open the draft on GitHub: two zips and the source archive, the
-   notes as in the CHANGELOG. Fix what reads wrong, then publish.
+4. **Publish.** Open the draft on GitHub: three archives and the source
+   archive, the notes as in the CHANGELOG. Fix what reads wrong, then publish.
 
 **Dry run.** "Run workflow" on the Release workflow in the Actions tab — or
-`gh workflow run release.yml` — builds the same two zips as workflow artifacts
-and creates no release. That is how to try a change to the packaging without
-a tag.
+`gh workflow run release.yml` — builds the same three archives as workflow
+artifacts and creates no release. That is how to try a change to the packaging
+without a tag.
 
 ## License
 

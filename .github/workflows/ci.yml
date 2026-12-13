@@ -2,8 +2,8 @@
 #
 # `just check` is the real gate and it runs the suite against a copy of the
 # game. The game's files are copyrighted and cannot be here, so CI runs the
-# same four commands without them: of the test suite's ~940 tests, the ~500
-# that need the data skip themselves and say so. What this proves is that the
+# same four commands without them: the tests that need the data skip
+# themselves and say so. What this proves is that the
 # workspace builds, lints, documents and passes its data-free tests — on three
 # platforms rather than on the one it was written on.
 #
@@ -22,6 +22,16 @@ on:
     branches: [main]
   pull_request:
 
+# Read-only: nothing here writes to the repository, so the token cannot.
+permissions:
+  contents: read
+
+# A newer push to the same pull request makes the older run moot; on `main`
+# every commit keeps its run, so each one has a verdict of its own.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 env:
   CARGO_TERM_COLOR: always
   # A warning that only appears in CI is a warning nobody reads.
@@ -39,7 +49,9 @@ jobs:
         os: [ubuntu-latest, macos-latest, windows-latest]
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # The runner image's own stable, deliberately: this adds the two
       # components the checks below need and nothing else.
@@ -56,11 +68,10 @@ jobs:
       - name: Toolchain components
         run: rustup component add rustfmt clippy
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
       # winit and cpal need Wayland, xkbcommon, udev and ALSA headers to build
-      # at all. The
-      # other two runners bring their equivalents with the OS.
+      # at all. The other two runners bring their equivalents with the OS.
       - name: System libraries (Linux)
         if: runner.os == 'Linux'
         run: |
@@ -74,11 +85,8 @@ jobs:
       - name: Lints
         run: cargo clippy --workspace --all-targets
 
-      # No MOTIONVM_GAMEDATA_DS2, no MOTIONVM_GAMEDATA_CHECKER, no
-      # MOTIONVM_GAMEDATA_ENVIRO, no MOTIONVM_GAMEDATA_JEFFJET, no
-      # MOTIONVM_GAMEDATA_HFA, no MOTIONVM_GAMEDATA_VLOOMES, no
-      # MOTIONVM_GAMEDATA_EDDIEM, no MOTIONVM_GAMEDATA_DS1 and no
-      # MOTIONVM_SAVES: the data-dependent tests print why they skipped.
+      # No MOTIONVM_GAMEDATA_<SLUG> for any game and no MOTIONVM_SAVES: the
+      # data-dependent tests print why they skipped.
       # `--nocapture` so that those reasons are in the log — a run that skipped
       # everything must not read like a run that passed everything.
       - name: Tests, without the game data
@@ -116,8 +124,10 @@ jobs:
     name: Dependencies
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: EmbarkStudios/cargo-deny-action@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
         with:
           command: check
           # Options of `check` itself go after it; `arguments` lands before
@@ -138,8 +148,16 @@ jobs:
   msrv:
     name: Rust 1.97.0, the floor
     runs-on: ubuntu-latest
+    # The environment, not `rustup default`: `rust-toolchain.toml` names
+    # `stable` and outranks the default, so a default alone would leave this
+    # job compiling on the runner's stable. `RUSTUP_TOOLCHAIN` outranks the
+    # file, for every cargo and rustc in the job.
+    env:
+      RUSTUP_TOOLCHAIN: 1.97.0
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # Named exactly, and it must stay the same number as `rust-version` in
       # Cargo.toml. Raising one without the other is the whole failure this
@@ -147,9 +165,9 @@ jobs:
       - name: Toolchain
         run: |
           rustup toolchain install 1.97.0 --profile minimal
-          rustup default 1.97.0
+          rustc --version
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
       - name: System libraries
         run: |

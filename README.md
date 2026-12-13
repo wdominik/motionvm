@@ -86,21 +86,22 @@ construction games — which motionvm reads and plays as well.
 ### A ready-made build
 
 Every release on the [Releases page](https://github.com/wdominik/motionvm/releases)
-carries two zips:
+carries three archives:
 
 | File | What it is |
 |---|---|
 | `motionvm-x.y.z-windows-x86_64.zip` | One `motionvm.exe`, for Windows 10 and later. The C runtime is linked in and everything else it uses ships with Windows, so there is nothing to install beside it. SmartScreen says "Windows protected your PC" the first time — **More info → Run anyway** |
+| `motionvm-x.y.z-linux-x86_64.tar.gz` | One `motionvm`, for 64-bit x86 Linux with glibc 2.35 or newer — Ubuntu 22.04, Debian 12, Fedora 36 and later. It plays through ALSA's `libasound.so.2`, which desktop distributions install, on the system's default sound device; it opens a window under Wayland or X11, whichever the session has. The folder dialog wants the `xdg-desktop-portal` service that GNOME and KDE carry, or `zenity`; without either, give the directory on the command line |
 | `motionvm-x.y.z-macos-universal.zip` | `motionvm.app`, one binary for Apple Silicon and Intel. macOS refuses the first start of an app it has not seen before — **System Settings → Privacy & Security → Open Anyway** lets it through, once; `xattr -dr com.apple.quarantine motionvm.app` does the same from a terminal |
 
-Unzip and start it. The platform's own folder dialog asks for your copy of the
-game, and a directory that holds no game motionvm plays is refused in a
-message box and asked for again — so the binary can simply be double-clicked. `LICENSE`,
-`NOTICE` and this README are in each zip.
+Unpack it and start it. The platform's own folder dialog asks for your copy of
+the game, and a directory that holds no game motionvm plays is refused in a
+message box and asked for again — so the binary can simply be double-clicked.
+`LICENSE`, `NOTICE` and this README are in each archive.
 
 ### From source
 
-This is also how Linux gets a build; there is no Linux zip.
+This is how every other platform gets a build — Linux on ARM among them.
 
 ```sh
 cargo build --release
@@ -506,7 +507,7 @@ into a binary, that means anyone handed the binary must be able to relink it —
 the object files or the sources have to be on offer. Distributed as source, as
 this is, that condition is already met; ship a pre-built binary and it becomes
 yours to meet. Every release therefore carries the source archive of its tag
-alongside the two zips, which is that means. [NOTICE](NOTICE) says so in full,
+alongside the three archives, which is that means. [NOTICE](NOTICE) says so in full,
 and [`docs/motion/motion32/engine/audio.md`](docs/motion/motion32/engine/audio.md) says why
 that core was chosen anyway.
 
