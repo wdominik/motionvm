@@ -18,7 +18,9 @@ carries who made it and how each entry is evidenced.
 Other titles are built on the same library: [*Captain
 Zins*](games/capzins/README.md) (1994) and [*Bi-Fi 2 - Action in
 Hollywood*](games/bifi2/README.md) (1994), each `XP01.EXE` linked against
-another build of it. The pages below are written from Dunkle Schatten's
+another build of it; and, a year older, [*Das Telekommando kehrt
+zurück*](games/telekom2/README.md) (1993), linked against the generation of
+the library before theirs. The pages below are written from Dunkle Schatten's
 programs, and their addresses are that build's unless a sentence names
 another title; each title's page says how its build differs.
 
@@ -27,7 +29,8 @@ is a key rather than a name: what is kept for the game is filed under it —
 `MOTIONVM_GAMEDATA_DS1`, `saves/ds1/`, `docs/parsec/games/ds1/` — while
 prose calls the game by its title. Captain Zins is installed into
 `CAPZINS`, and its key is `capzins`; Bi-Fi 2 into `BIFI2`, and its key is
-`bifi2`.
+`bifi2`; Das Telekommando kehrt zurück into `TELEKOM2`, and its key is
+`telekom2`.
 
 ## The engine
 
@@ -125,6 +128,12 @@ its tables and its strings — and what it does is what its code says.
 |---|---|
 | [The game](games/bifi2/README.md) | The programs, the locations and their kinds, the start, its library build, the end, what is built and what is not |
 
+### Das Telekommando kehrt zurück
+
+| Page | Covers |
+|---|---|
+| [The game](games/telekom2/README.md) | The programs, the room files, the dialogue file, the title program, how a room's handler, the routines the rooms share and the program around them run, the saved game, the two ends, and what is held to the files and to the original's routines |
+
 ### Reference
 
 | Page | Covers |
@@ -178,3 +187,8 @@ Bi-Fi 2 ships these, its own where the names differ:
 | `RESOURCE/DIALOG.DAT` | [Dialogue](formats/dialogue.md) — the global banks |
 | `RESOURCE/PSMP2L.DAT`, `RESOURCE/PSMDRV.DAT` | [Audio](formats/audio.md) — the music library and the sound drivers |
 | `BIFI.BAT` | The launcher ([the game](games/bifi2/README.md#the-program)) |
+
+
+Das Telekommando kehrt zurück's files are listed on [its own
+page](games/telekom2/README.md#the-other-files); a room there is a file
+of its own, and the songs and samples are its own archives.

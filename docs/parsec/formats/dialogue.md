@@ -70,6 +70,16 @@ The copy also stops where the room its caller gives it runs out
 longest is 510 bytes. What the control bytes mean when drawn is the
 [text page](../engine/text.md).
 
+## The dialogue file of the 1993 program
+
+*Das Telekommando kehrt zurück* (1993) keeps its dialogues without banks:
+its `DIALOG.DAT` is one RIB whose 66 resources are `II` blobs, addressed by
+number. Its player reads the record above and tests the word at `+0`
+whole — 0 a choice, 1 a line of the player, 2 a line of the other speaker —
+and its copy knows the controls `01` and `02` alone, so a `03` is a byte of
+the text there ([the game's page](../games/telekom2/README.md#the-dialogue-file),
+with that program's addresses).
+
 ## See also
 
 - [The text controls](../engine/text.md) — inks, substitutions, the draw

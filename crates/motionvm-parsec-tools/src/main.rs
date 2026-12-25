@@ -1,6 +1,7 @@
 //! `motionvm-parsec-tools` — inspect and extract the resources of a PARSEC
 //! game: *Dunkle Schatten*, *Captain Zins* or *Bi-Fi 2*, told apart by the
-//! room container the install ships.
+//! room container the install ships, or *Das Telekommando kehrt zurück*,
+//! told by its room files.
 //!
 //! ```text
 //! motionvm-parsec-tools info    <gamedata>                 summary of every DAT file
@@ -12,7 +13,7 @@
 //! motionvm-parsec-tools registers <gamedata> <module>      one song's OPL register stream
 //! ```
 
-use motionvm_parsec_formats::detect::{Title, identify, resource_dir};
+use motionvm_parsec_formats::detect::{Title, identify, resource_dir, room_files_1993};
 use motionvm_parsec_formats::fgroup::{Dat, Slot, open_dat};
 use motionvm_parsec_formats::{Bank, Dialogue, Font, Picture, Rib, Room, RoomFile, find_ci, pal};
 use motionvm_render::{Palette, write_indexed_png};
@@ -54,7 +55,9 @@ usage: motionvm-parsec-tools <command> [arguments]
                                      song from tick 1 (--ticks defaults to
                                      6000, --out to registers-NN.txt)
 <gamedata> is the directory the game was installed into — the one holding
-XP01.EXE and RESOURCE/.
+XP01.EXE and RESOURCE/. Das Telekommando kehrt zurück keeps a file per room
+(ROOMnn.DAT) and one dialogue file; info, extract, picture, dialogues, rib
+and room read them.
 ";
 
 fn usage() -> ! {
@@ -195,10 +198,17 @@ fn room_dac(room: &Room) -> Palette {
 /// game.
 fn game(rest: &[String]) -> Result<&Path, Box<dyn std::error::Error>> {
     let dir = Path::new(rest.first().unwrap_or_else(|| usage()));
-    match identify(dir) {
-        Some(_) => Ok(dir),
-        None => Err(refusal(dir).into()),
+    if identify(dir).is_some() {
+        Ok(dir)
+    } else {
+        Err(refusal(dir).into())
     }
+}
+
+/// Whether `dir` is of the 1993 program, whose rooms are files of their
+/// own and whose tables have the older shapes.
+fn has_room_files(dir: &Path) -> bool {
+    identify(dir).is_some_and(Title::has_room_files)
 }
 
 /// What [`game`] says about a directory that holds no game: every game it
@@ -450,6 +460,9 @@ fn rib_listing(dir: &Path, file: &str) -> Result<(), Box<dyn std::error::Error>>
 /// the painter, and the page break `\r` is shown as ` / `. What the file
 /// holds is the bytes; this is a reading of them.
 fn dialogues(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    if has_room_files(dir) {
+        return dialogues_1993(dir);
+    }
     let mut printed = false;
     for (label, file, n) in [("bank 999", "DIALOG.DAT", 0), ("bank 2", "DIALOG.DAT", 1)] {
         let Some(path) = find_ci(&resource_dir(dir), file) else {
@@ -483,6 +496,30 @@ fn dialogues(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     }
     if !printed {
         println!("no dialogue banks here");
+    }
+    Ok(())
+}
+
+/// Every dialogue of a `DIALOG.DAT` of the 1993 program, by number: each
+/// record with the word its player tells a choice (0), a line of the
+/// player (1) and a line of the other speaker (2) by, and the records its
+/// reply leads to.
+fn dialogues_1993(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    let path = find_ci(&resource_dir(dir), "DIALOG.DAT").ok_or("no DIALOG.DAT")?;
+    let rib = Rib::parse(&std::fs::read(path)?)?;
+    for (n, tree) in Dialogue::all_1993(&rib)?.iter().enumerate() {
+        println!("\ndialogue {n}: {} records", tree.len());
+        for i in 0..tree.len() {
+            let Some(record) = tree.record(i) else { break };
+            let next: Vec<String> = record.next.iter().map(u16::to_string).collect();
+            println!(
+                "  {i:3}  kind {} id {:3} -> [{}]  {}",
+                record.flags,
+                record.id,
+                next.join(" "),
+                plain(record.text)
+            );
+        }
     }
     Ok(())
 }
@@ -611,9 +648,18 @@ fn describe(blob: &[u8]) -> String {
 }
 
 /// Every room the install holds: the slots of the room container that
-/// carry one, each a six-resource RIB.
+/// carry one, each a six-resource RIB, or the room files of the 1993
+/// program.
 fn rooms_of(dir: &Path) -> Result<Vec<(String, RoomFile)>, Box<dyn std::error::Error>> {
     let mut out = Vec::new();
+    if has_room_files(dir) {
+        // The 1993 program's rooms are files of their own.
+        for (n, path) in room_files_1993(dir) {
+            let rib = Rib::parse(&std::fs::read(path)?)?;
+            out.push((format!("{n:02}"), RoomFile::from_1993_file(&rib)?));
+        }
+        return Ok(out);
+    }
     let path = room_container(dir)?;
     let bytes = std::fs::read(path)?;
     if let Dat::Fgroup(group) = open_dat(&bytes)? {
@@ -629,6 +675,9 @@ fn rooms_of(dir: &Path) -> Result<Vec<(String, RoomFile)>, Box<dyn std::error::E
 
 fn room(dir: &Path, id: u32) -> Result<(), Box<dyn std::error::Error>> {
     let want = format!("{id:02}");
+    // The verb a text slot answers is read from the 1994 handlers; the
+    // slots of a 1993 table are listed by number alone.
+    let verbs_1994 = !has_room_files(dir);
     let rooms = rooms_of(dir)?;
     let file = rooms
         .into_iter()
@@ -688,10 +737,10 @@ fn room(dir: &Path, id: u32) -> Result<(), Box<dyn std::error::Error>> {
                 // Which verb reaches a slot is read from the rules'
                 // handlers.
                 let verb = match j {
-                    2 => "Benutze  ",
-                    3 => "Betrachte",
-                    4 => "Sprich   ",
-                    5 => "Nimm     ",
+                    2 if verbs_1994 => "Benutze  ",
+                    3 if verbs_1994 => "Betrachte",
+                    4 if verbs_1994 => "Sprich   ",
+                    5 if verbs_1994 => "Nimm     ",
                     _ => "         ",
                 };
                 println!("      [{j}] {verb} {one}");
@@ -712,7 +761,8 @@ mod tests {
             refusal(Path::new("/games/DS2")),
             "/games/DS2: no PARSEC game here — Dunkle Schatten (RESOURCE/DSROOM.DAT beside \
              XP01.EXE), Captain Zins (RESOURCE/CZROOM.DAT beside XP01.EXE), Bi-Fi 2 - \
-             Action in Hollywood (RESOURCE/BFROOM.DAT beside XP01.EXE)"
+             Action in Hollywood (RESOURCE/BFROOM.DAT beside XP01.EXE), Das Telekommando \
+             kehrt zurück (RESOURCE/ROOM00.DAT beside XP01.EXE)"
         );
     }
 }

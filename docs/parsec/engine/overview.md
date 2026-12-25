@@ -12,7 +12,7 @@ which item a puzzle gives and when a scene plays is compiled code in the
 game's own executable. A location is set up by shared library code and
 driven by its own handler.
 
-That library is PARSEC's one generation here, **`parsec1994`**, as MOTION's
+That library is the generation **`parsec1994`**, as MOTION's
 are `motion16` and `motion32`. The engine pages and the format pages
 describe it: the routines every location calls and the files they read.
 What one location's handler does, its puzzles and the game's own data
@@ -20,6 +20,10 @@ belong to the game, and are under [Dunkle Schatten](../games/ds1/README.md);
 the other titles' pages — [Captain Zins](../games/capzins/README.md) and
 [Bi-Fi 2](../games/bifi2/README.md) — say where their programs' builds of
 the library differ.
+
+An older generation, `parsec1993`, is what [Das Telekommando kehrt
+zurück](../games/telekom2/README.md) is linked against. These pages do not
+describe it: what is known of it is on the game's page.
 
 ## The programs
 

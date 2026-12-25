@@ -9,13 +9,36 @@
 
 use crate::error::{Error, Result};
 
-/// The trailer offset of the one `DMABLAST.DRV` build that is read.
+/// The trailer offsets of the two `DMABLAST.DRV` builds that are read.
 const TRAILER: u16 = 0x2656;
+const EARLIER_TRAILER: u16 = 0x258a;
+
+/// Which build's mixer code a driver carries (the module docs of the mixer
+/// have the differences).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum MixerCode {
+    /// The 9632-byte build.
+    Earlier,
+    /// The 9840-byte build.
+    Later,
+}
+
+impl MixerCode {
+    /// What a channel's count of bytes left starts at for a sample of
+    /// `length` bytes: the earlier build adds one (`0x200b`, `0x2423`,
+    /// `0x19ac`, `0x19cd`).
+    pub(crate) fn remaining(self, length: usize) -> u16 {
+        let n = u16::try_from(length).unwrap_or(u16::MAX);
+        n.wrapping_add(u16::from(self == Self::Earlier))
+    }
+}
 
 /// The tables and settings the mixer of `DMABLAST.DRV` reads, checked out of
 /// the file.
 #[derive(Debug, Clone)]
 pub struct DmaDriver {
+    /// The build, which decides how the mixer counts and stops.
+    pub(crate) code: MixerCode,
     /// The DSP's time constant for the mixer's output (`0x4a0`): `0xd0` in
     /// the file, so a byte every `256 − 0xd0` = 48 microseconds. The
     /// percentage entry (24, `0x0ffd`) that would set another is not built;
@@ -48,10 +71,11 @@ impl DmaDriver {
     /// trailer at the offset the header names.
     ///
     /// The four `DMA*.DRV` drivers share that header, and the trailer's
-    /// offset tells them apart: `0x2656` is `DMABLAST.DRV`, the 9840-byte
-    /// build every install measured ships. The other three — and the further
-    /// builds of two of them — are refused, because their mixers sit at other
-    /// offsets and are not read.
+    /// offset tells them apart: `0x2656` is `DMABLAST.DRV` in its 9840-byte
+    /// build, `0x258a` the 9632-byte one before it, whose mixer's cells sit
+    /// `0xc0` earlier. The other three drivers — and the further builds of
+    /// two of them — are refused, because their mixers sit at other offsets
+    /// and are not read.
     pub fn parse(file: &[u8]) -> Result<Self> {
         let word = |at: usize| {
             file.get(at..at + 2)
@@ -65,23 +89,29 @@ impl DmaDriver {
                 "not a DMA 1.02 driver with 25 entries and 4 imports",
             ));
         }
-        if word(0x0a) != TRAILER {
-            return Err(Error::Psm(
-                "a DMA driver that is not read: its trailer is not at 0x2656",
-            ));
-        }
-        let trailer = usize::from(TRAILER);
+        // How far the mixer's cells sit below the later build's.
+        let (code, below) = match word(0x0a) {
+            TRAILER => (MixerCode::Later, 0),
+            EARLIER_TRAILER => (MixerCode::Earlier, 0xc0),
+            _ => {
+                return Err(Error::Psm(
+                    "a DMA driver that is not read: its trailer is at neither 0x2656 nor 0x258a",
+                ));
+            }
+        };
+        let trailer = usize::from(word(0x0a));
         if file.get(trailer..trailer + 2) != Some(b"NS".as_ref()) {
             return Err(Error::Psm("the NS trailer is not where the header says"));
         }
         let mut curve = [0u8; 256];
-        curve.copy_from_slice(&file[0x2212..0x2312]);
+        curve.copy_from_slice(&file[0x2212 - below..0x2312 - below]);
         Ok(Self {
+            code,
             time_constant: file[0x4a0],
             period: (u32::from(word(0x49e)) << 16) | u32::from(word(0x49c)),
-            volume: word(0x1888),
+            volume: word(0x1888 - below),
             shift: file[0x284],
-            cursor: word(0x1180),
+            cursor: word(0x1180 - below),
             curve,
         })
     }
@@ -109,14 +139,30 @@ pub(crate) mod tests {
         f
     }
 
+    /// The same for the earlier build, its mixer's cells `0xc0` lower.
+    pub(crate) fn earlier_file() -> Vec<u8> {
+        let mut f = file();
+        f.copy_within(0x1180..0x2658, 0x10c0);
+        f.truncate(9632);
+        f[0x0a..0x0c].copy_from_slice(&EARLIER_TRAILER.to_le_bytes());
+        f[0x258a..0x258c].copy_from_slice(b"NS");
+        f
+    }
+
     #[test]
-    fn the_build_that_is_read_parses() {
-        let d = DmaDriver::parse(&file()).expect("the driver");
-        assert_eq!(d.time_constant, 0xd0);
-        assert_eq!(d.period, 0x0039_4120);
-        assert_eq!(d.volume, 0x40);
-        assert_eq!(d.cursor, 2);
-        assert_eq!(d.curve[0x80], 0x80);
+    fn the_builds_that_are_read_parse() {
+        for (file, code) in [
+            (file(), MixerCode::Later),
+            (earlier_file(), MixerCode::Earlier),
+        ] {
+            let d = DmaDriver::parse(&file).expect("the driver");
+            assert_eq!(d.code, code);
+            assert_eq!(d.time_constant, 0xd0);
+            assert_eq!(d.period, 0x0039_4120);
+            assert_eq!(d.volume, 0x40);
+            assert_eq!(d.cursor, 2);
+            assert_eq!(d.curve[0x80], 0x80);
+        }
     }
 
     /// The same header with another trailer is another driver's mixer.

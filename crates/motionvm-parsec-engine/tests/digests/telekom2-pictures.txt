@@ -1,0 +1,44 @@
+# Reference digests for telekom2-pictures, written by `just digests`.
+#
+# One line per scene or tune: its name, and an FNV-1a 64 of what it
+# composed or wrote. A digest reconstructs nothing and is not a
+# fixture derived from the game's data, which is why it may live here
+# where a rendered frame may not. See motionvm-parsec-testutil's
+# `digest` module for what each one covers.
+end_arrest_her  0x10ee2299fc0dc708
+end_arrest_him  0x2f5b7fdaab20198c
+end_success_her  0x04a91f86ae28ca57
+end_success_him  0x0fe52185fab7e563
+room_00  0xe297f55142c6fda1
+room_01  0x9b0d27d06e044e61
+room_02  0x01cc5d85b17b9d84
+room_03  0xc8b114c219fad104
+room_04  0x61d1f4ea6fc2173e
+room_05  0x0bc583e865863648
+room_06  0x8c74dae35efa919a
+room_07  0x0ab9bf33ded08b85
+room_08  0xceca6a9d6142121e
+room_09  0xf0a7df13faab53cf
+room_10  0x53e710e2c210e24f
+room_11  0x18661ef734e951ae
+room_12  0xb95de600526cf6ec
+room_13  0xe4dbd3e461f19bc5
+room_14  0xbc06936c5d42ecdb
+room_15  0xdb8d17bb1ec87c8f
+room_16  0x940d1df5471d1dc1
+room_19  0x34d09ef24c67f271
+room_20  0xf4fdee7c1d055eb0
+room_21  0x3b77c33e585265a4
+room_22  0x12effd4e4a426c43
+room_23  0xe4f732949902a34f
+room_24  0xbf550826703942e2
+room_25  0x7cf57441c6e2a102
+room_26  0xd305d31d0f7219f2
+room_27  0xaed83d798f882505
+room_28  0x62f61aa0152c7915
+room_29  0x5395ceca59e0ae10
+room_30  0x558895b76862c8b4
+title_figure  0x74b88b95b9bd4500
+title_names  0xfc62deaacfb9af9b
+title_no_saved_game  0x60ba39b297872336
+title_story  0x5c200fed070de417

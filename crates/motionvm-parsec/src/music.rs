@@ -38,7 +38,7 @@
 //! writes and their order are the same.
 
 use motionvm_parsec_engine::MusicSink;
-use motionvm_playable::Result;
+use motionvm_playable::{Audible, Result};
 use motionvm_psm::{Cue, Mdh, Player, Plx, Sample};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -67,17 +67,33 @@ enum Command {
     Digital(Option<Arc<motionvm_psm::Music>>),
 }
 
+impl Command {
+    /// Whether this is played at all, by what is to be heard. The start of a
+    /// sound alone is held back: what ends or fades one finds nothing to do.
+    fn heard(&self, audible: Audible) -> bool {
+        match self {
+            Self::Play(_) | Self::PlayFade(..) | Self::Digital(Some(_)) => audible.music,
+            Self::Effect(..) => audible.effects,
+            _ => true,
+        }
+    }
+}
+
 /// The front door's player: drain the command channel, then render.
 struct Backend {
     player: Player,
     /// `DMABLAST.DRV`, when the game has it: what an install reads.
     dac: Option<Vec<u8>>,
     rx: Receiver<Command>,
+    audible: Audible,
 }
 
 impl Renderer for Backend {
     fn fill(&mut self, out: &mut [i16]) {
         while let Ok(command) = self.rx.try_recv() {
+            if !command.heard(self.audible) {
+                continue;
+            }
             match command {
                 Command::Play(cue) => self.player.start(*cue),
                 Command::PlayFade(cue, ms) => self.player.start_fade(*cue, ms),
@@ -215,13 +231,15 @@ impl MusicSink for Music {
 
 /// The sound rendered at `rate`, through the driver files the game ships —
 /// the Ad Lib driver and the digital one: a renderer for the front door and
-/// a sink for the game, already joined. The digital driver is checked here,
+/// a sink for the game, already joined, of which `audible` says what is
+/// heard. The digital driver is checked here,
 /// so a file that will not read turns sound off with its reason rather than
 /// failing later, mid-step; the game's init installs it.
 pub(crate) fn open_music(
     driver: &[u8],
     dac: Option<Vec<u8>>,
     rate: u32,
+    audible: Audible,
 ) -> Result<(Box<dyn Renderer>, Box<dyn MusicSink>)> {
     let player =
         Player::new(rate, driver).map_err(|e| format!("the Ad Lib driver did not come up: {e}"))?;
@@ -231,7 +249,12 @@ pub(crate) fn open_music(
     }
     let (tx, rx) = channel();
     Ok((
-        Box::new(Backend { player, dac, rx }),
+        Box::new(Backend {
+            player,
+            dac,
+            rx,
+            audible,
+        }),
         Box::new(Music {
             tx,
             effects: HashMap::new(),
@@ -277,7 +300,8 @@ mod tests {
         };
         let effect = library.sample(2).expect("effect 2");
         let render = |dac: Option<Vec<u8>>, play: bool| {
-            let (mut source, mut sink) = open_music(&musadl, dac, 44_100).expect("the sound");
+            let (mut source, mut sink) =
+                open_music(&musadl, dac, 44_100, Audible::default()).expect("the sound");
             sink.install_digital(6);
             sink.effect_volume(0x50);
             sink.effect_volume(0x3C);
@@ -305,7 +329,8 @@ mod tests {
         };
         let render = |digital: bool| {
             let (mut source, mut sink) =
-                open_music(&musadl, Some(dmablast.clone()), 44_100).expect("the sound");
+                open_music(&musadl, Some(dmablast.clone()), 44_100, Audible::default())
+                    .expect("the sound");
             sink.install_digital(6);
             if digital {
                 sink.set_digital(Some((1, &library.module(1).expect("module 1"))));
@@ -316,6 +341,41 @@ mod tests {
             buf
         };
         assert_ne!(render(true), render(false));
+    }
+
+    /// Without the music an effect sounds as it does with no song asked for,
+    /// digital voices and all, and without the effects a song sounds as it
+    /// does with no effect asked for.
+    #[test]
+    fn music_and_effects_are_heard_apart() {
+        let Some((musadl, dmablast, library)) = files() else {
+            eprintln!("skipping: no Dunkle Schatten gamedata directory");
+            return;
+        };
+        let render = |music, effects, song: bool, effect: bool| {
+            let audible = Audible { music, effects };
+            let (mut source, mut sink) =
+                open_music(&musadl, Some(dmablast.clone()), 44_100, audible).expect("the sound");
+            sink.install_digital(6);
+            sink.effect_volume(0x3C);
+            if song {
+                sink.set_digital(Some((1, &library.module(1).expect("module 1"))));
+                sink.play(&library.song(1).expect("song 1"), -1);
+            }
+            if effect {
+                sink.play_effect(2, &library.sample(2).expect("effect 2"), 0);
+            }
+            let mut buf = vec![0i16; 2 * 44_100];
+            source.fill(&mut buf);
+            buf
+        };
+        let nothing = render(true, true, false, false);
+        let song = render(true, true, true, false);
+        let effect = render(true, true, false, true);
+        assert!(song != nothing && effect != nothing && song != effect);
+        assert!(render(false, true, true, true) == effect, "no music");
+        assert!(render(true, false, true, true) == song, "no effects");
+        assert!(render(false, false, true, true) == nothing, "neither");
     }
 
     /// Bi-Fi 2's sound under the closing band (row 0, 10 629 bytes at a
@@ -336,7 +396,8 @@ mod tests {
         let effect = library.sample(0).expect("row 0");
         let after_one_pass = |repeats: u16| {
             let (mut source, mut sink) =
-                open_music(&musadl, Some(dmablast.clone()), 44_100).expect("the sound");
+                open_music(&musadl, Some(dmablast.clone()), 44_100, Audible::default())
+                    .expect("the sound");
             sink.install_digital(6);
             sink.effect_volume(0x50);
             sink.effect_volume(0x3C);
@@ -364,7 +425,7 @@ mod tests {
         let effect = library.sample(2).unwrap();
         let run = |quantum: Option<u32>, block: usize| {
             let (mut source, mut sink) =
-                open_music(&musadl, Some(dmablast.clone()), 44100).unwrap();
+                open_music(&musadl, Some(dmablast.clone()), 44100, Audible::default()).unwrap();
             let mut clock = PcmClock::new(AudioConfig {
                 quantum_frames: NonZeroU32::new(quantum.unwrap_or(441)).unwrap(),
                 ..AudioConfig::default()

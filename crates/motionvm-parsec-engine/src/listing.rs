@@ -38,11 +38,25 @@ pub struct Location {
     pub rules: Vec<Rule>,
 }
 
-/// Every location the game in `dir` has.
-pub fn locations(dir: &Path) -> Result<Vec<Location>> {
-    detect::identify(dir).ok_or(Error::Unrecognized {
+/// Refuses a directory without a game, and the game of 1993: its program
+/// keeps neither table. What a verb does there is in each room's own code,
+/// and its table of rooms holds the addresses of those routines alone.
+fn of_1994(dir: &Path) -> Result<()> {
+    let title = detect::identify(dir).ok_or(Error::Unrecognized {
         missing: Vec::new(),
     })?;
+    if title.has_room_files() {
+        return Err(Error::Unexpected(format!(
+            "{} keeps no table of its locations or rules",
+            title.name()
+        )));
+    }
+    Ok(())
+}
+
+/// Every location the game in `dir` has.
+pub fn locations(dir: &Path) -> Result<Vec<Location>> {
+    of_1994(dir)?;
     let program = "XP01.EXE";
     // No expected length: this is a reader, and refusing a build it has
     // not measured would defeat the point of being able to look.
@@ -66,8 +80,6 @@ pub fn locations(dir: &Path) -> Result<Vec<Location>> {
 /// What a verb does to an object is a table rather than a switch, and the
 /// table is found by the shape of its installer.
 pub fn rules(dir: &Path) -> Result<Vec<Rule>> {
-    detect::identify(dir).ok_or(Error::Unrecognized {
-        missing: Vec::new(),
-    })?;
+    of_1994(dir)?;
     Rule::read_table(&Image::open_any(dir, "XP01.EXE")?)
 }

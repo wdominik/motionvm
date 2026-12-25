@@ -27,7 +27,7 @@ use motionvm_motion_formats::m32::DriverArchive;
 use motionvm_motion_formats::m32::Wav;
 use motionvm_motion_formats::m32::bnk::Bank as InstrumentBank;
 use motionvm_motion_formats::m32::hmi::Song;
-use motionvm_playable::Result;
+use motionvm_playable::{Audible, Result};
 use motionvm_psm::{Plx, Sample};
 use std::path::Path;
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -52,6 +52,20 @@ enum Command<P: Player> {
     MusicVolume(u16),
 }
 
+impl<P: Player> Command<P> {
+    /// Whether this is played at all, by what is to be heard. The start of a
+    /// sound is held back; what ends one finds nothing to do. The music's
+    /// volume goes with the effects, because all it does is duck the music
+    /// under speech, and there is no reason to under speech nobody hears.
+    fn heard(&self, audible: Audible) -> bool {
+        match self {
+            Self::Start(_) => audible.music,
+            Self::Sample(_) | Self::MusicVolume(_) => audible.effects,
+            _ => true,
+        }
+    }
+}
+
 /// The front door's player: drain the command channel, then render.
 ///
 /// Generic over the player, because that is the whole of the difference:
@@ -60,6 +74,7 @@ enum Command<P: Player> {
 struct Backend<P: Player> {
     player: P,
     rx: Receiver<Command<P>>,
+    audible: Audible,
 }
 
 impl<P: Player + Send + 'static> Renderer for Backend<P>
@@ -69,6 +84,9 @@ where
 {
     fn fill(&mut self, out: &mut [i16]) {
         while let Ok(command) = self.rx.try_recv() {
+            if !command.heard(self.audible) {
+                continue;
+            }
             match command {
                 Command::Start(song) => self.player.start(*song),
                 Command::Stop => self.player.stop(),
@@ -216,7 +234,8 @@ impl MusicSink for PsmMusic {
     }
 }
 
-/// The music for the game in `dir`, rendered at `rate`: a renderer for the
+/// The sound for the game in `dir`, rendered at `rate` as far as `audible`
+/// lets it be heard: a renderer for the
 /// front door and a sink for the game, already joined.
 ///
 /// Which stack comes up is the opened game's answer: its generation names
@@ -232,6 +251,7 @@ pub(crate) fn open_music(
     dir: &Path,
     generation: titles::Generation,
     rate: u32,
+    audible: Audible,
 ) -> Result<(Box<dyn Renderer>, Box<dyn MusicSink>)> {
     // `find_ci` throughout: the files are looked up by name, and a copied
     // install is as likely to spell them in lower case as on the disc.
@@ -257,7 +277,11 @@ pub(crate) fn open_music(
                 .map_err(|e| format!("the FM driver did not come up: {e}"))?;
             let (tx, rx) = channel();
             Ok((
-                Box::new(Backend { player, rx }),
+                Box::new(Backend {
+                    player,
+                    rx,
+                    audible,
+                }),
                 Box::new(Music {
                     tx,
                     notes: Vec::new(),
@@ -270,7 +294,11 @@ pub(crate) fn open_music(
                 .map_err(|e| format!("the Ad Lib driver did not come up: {e}"))?;
             let (tx, rx) = channel();
             Ok((
-                Box::new(Backend { player, rx }),
+                Box::new(Backend {
+                    player,
+                    rx,
+                    audible,
+                }),
                 Box::new(PsmMusic {
                     tx,
                     notes: Vec::new(),
@@ -310,6 +338,58 @@ mod tests {
         }
     }
 
+    /// Without the music a sample sounds as it does with no tune asked for,
+    /// and without the effects a tune sounds as it does with no sample.
+    #[test]
+    fn music_and_effects_are_heard_apart() {
+        if let Some(dir) = motionvm_motion_testutil::gamedata_ds2() {
+            use motionvm_motion_formats::m32::{Kind, rsc::Bank};
+            let bank = Bank::open_dir(&dir).unwrap();
+            let tune = bank.item(Kind::Block, 25).unwrap().unwrap();
+            apart(&dir, titles::Generation::Motion32, tune, &wav());
+        } else {
+            eprintln!("skipping: no Dunkle Schatten 2 gamedata directory");
+        }
+        if let Some(dir) = motionvm_motion_testutil::gamedata_eddiem() {
+            use motionvm_motion_formats::m16::{Container, Segment};
+            let container = Container::open_dir(&dir).unwrap();
+            let tune = container.item(Segment::Blk, 24).unwrap().unwrap();
+            let sample = container.item(Segment::Blk, 13).unwrap().unwrap();
+            apart(&dir, titles::Generation::Motion16, tune, sample);
+        } else {
+            eprintln!("skipping: no Falsches Spiel mit Eddie M. gamedata directory");
+        }
+    }
+
+    fn apart(dir: &Path, generation: titles::Generation, tune: &[u8], sample: &[u8]) {
+        let render = |music, effects, with_tune: bool, with_sample: bool| {
+            let audible = Audible { music, effects };
+            let (mut source, mut sink) = open_music(dir, generation, 44100, audible).unwrap();
+            if with_tune {
+                sink.start(0, 25, true, tune);
+            }
+            if with_sample {
+                match generation {
+                    titles::Generation::Motion16 => sink.sample(13, sample),
+                    titles::Generation::Motion32 => {
+                        sink.music_volume(0x3800);
+                        sink.start_sample(1, sample, 0x7fff, 0);
+                    }
+                }
+            }
+            let mut out = vec![0; 2 * 44100];
+            source.fill(&mut out);
+            out
+        };
+        let nothing = render(true, true, false, false);
+        let song = render(true, true, true, false);
+        let effect = render(true, true, false, true);
+        assert!(song != nothing && effect != nothing && song != effect);
+        assert!(render(false, true, true, true) == effect, "no music");
+        assert!(render(true, false, true, true) == song, "no effects");
+        assert!(render(false, false, true, true) == nothing, "neither");
+    }
+
     /// Synthetic unsigned mono PCM; no game recording or fixture is stored.
     fn wav() -> Vec<u8> {
         let data: Vec<u8> = (0..4096).map(|n| u8::try_from(n % 256).unwrap()).collect();
@@ -332,7 +412,8 @@ mod tests {
 
     fn compare(dir: &Path, generation: titles::Generation, tune: &[u8], sample: &[u8]) {
         let run = |quantum: Option<u32>, block: usize| {
-            let (mut source, mut sink) = open_music(dir, generation, 44100).unwrap();
+            let (mut source, mut sink) =
+                open_music(dir, generation, 44100, Audible::default()).unwrap();
             let mut clock = PcmClock::new(AudioConfig {
                 quantum_frames: NonZeroU32::new(quantum.unwrap_or(441)).unwrap(),
                 ..AudioConfig::default()

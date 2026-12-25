@@ -2,7 +2,7 @@
 
 # Open Questions
 
-*PARSEC, and the games motionvm plays on it — Dunkle Schatten, Captain Zins and Bi-Fi 2 among them — the one ledger of what is not yet known about the original. Deliberate divergences are a different record and live in [departures](departures.md).*
+*PARSEC, and the games motionvm plays on it — Dunkle Schatten, Captain Zins, Bi-Fi 2 and Das Telekommando kehrt zurück among them — the one ledger of what is not yet known about the original. Deliberate divergences are a different record and live in [departures](departures.md).*
 
 What is documented as unknown, unverified or not yet read about the
 original programs, in one place. A topic page that has something open
@@ -78,6 +78,21 @@ Wagenheber, Zettel, Wasserpistole and Eimer. All lower 72 rows agree with the
 runtime and remain unchanged over 200 hundredths while the room animates.
 This settles that route's retained panel, not every possible final inventory
 or a task overlay under other inputs ([verification](verification.md)).
+
+## Das Telekommando kehrt zurück
+
+**How long the options' dissolve is.** It draws from the game's generator
+for a second (`0x08C2A`–`0x08C76`), so how many draws it makes is the
+machine's to say. The count used here is reckoned from the instructions of
+the loop and not measured on the reference machine the 1994 titles were
+measured on ([departures](departures.md)); every random choice after it
+follows from it.
+
+**Who sends the player to the second end.** The main routine shows an end
+for a room word of −1 and another for −2, in which the figure is arrested
+by mistake. Room 15 stores −1 (`0xDADB`). Every store to the room word by
+its address has been looked at, and none was found that writes −2. Both
+ends are built; the second is reached by no known path of the game.
 
 ## The way out of `XP01`
 

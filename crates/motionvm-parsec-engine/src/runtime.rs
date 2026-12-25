@@ -14,7 +14,9 @@
 use motionvm_playable::ExactDuration;
 use std::path::Path;
 
-use motionvm_playable::{Button, Diagnostic, Frame, KeyPress, LocationRequest, PixelAspect, Size};
+use motionvm_playable::{
+    Button, Diagnostic, Frame, KeyPress, LocationRequest, PixelAspect, PointerPosition, Size,
+};
 
 use crate::error::Result;
 use crate::music_sink::MusicSink;
@@ -37,12 +39,22 @@ pub trait Runtime: Send {
     /// What the game would take from the machine's clock, before
     /// [`Runtime::start`] and not again. Without it every run is the same.
     fn seed(&mut self, seed: u64);
+    /// The time of day the machine's clock starts at, in nanoseconds since
+    /// midnight, before [`Runtime::start`] and after [`Runtime::seed`]. A
+    /// game that shows no time of day drops it.
+    fn time_of_day(&mut self, nanos: u64) {
+        let _ = nanos;
+    }
     /// Begins play, after [`Runtime::set_saves`], once.
     fn start(&mut self) -> Result<()>;
     /// One step of the game — one pass of the original's frame loop.
     fn step(&mut self) -> Result<()>;
     /// The pointer, in the game's own coordinates, delivered as it moves.
     fn pointer(&mut self, x: i32, y: i32);
+    /// Where the game has put the pointer itself since this was last asked,
+    /// for the host's to follow; a [`Runtime::pointer`] in between takes it
+    /// back.
+    fn take_pointer_request(&mut self) -> Option<PointerPosition>;
     /// One button transition, a press or a release; read in the next step.
     fn button(&mut self, which: Button, down: bool);
     /// One key press; read in a later step.

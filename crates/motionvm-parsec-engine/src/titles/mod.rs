@@ -7,20 +7,26 @@
 //! here holding its address map, its room handlers and its puzzle logic
 //! (`ds1`, the game's slug), and the parts of the program that are the
 //! library it is linked against rather than the game's logic belong to
-//! the `parsec1994` generation, the one PARSEC generation this engine
-//! plays. Its runtime — the mode machine, the animator, the tasks, the
+//! a PARSEC generation. For the three games of 1994 that is
+//! `parsec1994`. Its runtime — the mode machine, the animator, the tasks, the
 //! dialogue — is the module `parsec1994`; `xp1994` and `palette1994` read
 //! its location dispatch, its tables and its panel colors out of the
 //! program; and the walk, the movers, the subjects, the caption, the
 //! strip's widgets and the generator sit in modules of their own beside
 //! them. Each cites its addresses in `XP01.EXE`.
 //!
+//! *Das Telekommando kehrt zurück* (`telekom2`) is linked against an older
+//! library, the `parsec1993` generation. It has a runtime, a boundary to the
+//! game's logic and a trace runner of its own, and no module of
+//! `parsec1994` is taken to hold for it. What the two share is the machine
+//! around them, in `pc`.
+//!
 //! What sits below this level: the file formats in [`motionvm_parsec_formats`],
 //! the framebuffer in [`motionvm_render`], what the engine draws with in
 //! `crate::draw` — the scaler among it — and the image-as-data reader the
 //! program's tables come through.
 
-use motionvm_playable::ExactDuration;
+use motionvm_playable::{Button, ExactDuration, KeyPress};
 use std::path::Path;
 
 use motionvm_parsec_formats::Title;
@@ -33,9 +39,14 @@ pub(crate) mod ds1;
 pub(crate) mod mover;
 pub(crate) mod palette1994;
 pub(crate) mod panel;
+pub(crate) mod parsec1993;
 pub(crate) mod parsec1994;
+pub(crate) mod pc;
 pub(crate) mod rng;
 pub(crate) mod subject;
+pub(crate) mod telekom2;
+#[cfg(test)]
+pub(crate) mod trace_case;
 pub(crate) mod walker;
 pub(crate) mod xp1994;
 
@@ -102,6 +113,31 @@ pub(crate) trait Runtime: Send {
         parsec1994::KeyRoute::Passed
     }
 
+    /// A button of the mouse going down or coming up, as it does. `true`
+    /// from a title that keeps the mouse driver's side itself, which then
+    /// gets no [`Runtime::click`] out of it. The default is a program whose
+    /// frame loop reads presses alone.
+    fn mouse_button(&mut self, which: Button, down: bool) -> bool {
+        let _ = (which, down);
+        false
+    }
+
+    /// A key going down or coming up, with what it types and the shift keys
+    /// held. `true` from a title that keeps the BIOS's side of the keyboard
+    /// itself, which then gets neither [`Runtime::pointer_key`] nor
+    /// [`Runtime::key`] out of it. The default is a program that has those.
+    fn key_stroke(&mut self, press: &KeyPress, down: bool) -> bool {
+        let _ = (press, down);
+        false
+    }
+
+    /// Where the program itself has put the pointer since this was last
+    /// asked, for the host's to follow. The default is a program that
+    /// leaves it to the hand.
+    fn take_pointer_jump(&mut self) -> Option<(i32, i32)> {
+        None
+    }
+
     /// One frame. `false` when the player has chosen to quit.
     fn tick(&mut self) -> bool;
 
@@ -122,6 +158,14 @@ pub(crate) trait Runtime: Send {
     /// seed from its clock; one that wants the same one passes nothing.
     /// What a title makes of it is the title's to say in its `impl`.
     fn seed(&mut self, seed: u64);
+
+    /// The time of day the machine's clock starts at, in nanoseconds since
+    /// midnight, called after [`Runtime::seed`] and before
+    /// [`Runtime::start`]. The default body drops it, for a title that shows
+    /// no time of day.
+    fn time_of_day(&mut self, nanos: u64) {
+        let _ = nanos;
+    }
 
     /// Where savegames go. Refused when `dir` resolves inside the game
     /// directory: the install is treated as read-only.
@@ -201,6 +245,7 @@ mod tests {
         send::<super::ds1::DunkleSchatten>();
         send::<super::capzins::CaptainZins>();
         send::<super::bifi2::BiFi2>();
+        send::<super::telekom2::Telekommando2>();
         send::<Box<dyn super::Runtime>>();
         send::<crate::Game>();
     }

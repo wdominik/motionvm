@@ -31,6 +31,7 @@ pub(crate) fn run() -> Result<(), motionvm_playable::Error> {
         wanted,
         entry,
         quiet,
+        audible,
         help,
         switches,
     } = parse_args(&args)?;
@@ -75,6 +76,7 @@ pub(crate) fn run() -> Result<(), motionvm_playable::Error> {
     // the device, which is opened here.
     let (audio_config, mut pcm, audio) = sound::start(game.preferred_audio_rate(), quiet);
     config.audio = audio_config;
+    config.audible = audible;
     // Where the program writes — savegames and the F12 picture — is the
     // platform data directory, and nothing on the command line moves it. The
     // originals keep their save slots beside their own binaries, among the

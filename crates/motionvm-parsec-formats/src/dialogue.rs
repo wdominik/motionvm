@@ -77,6 +77,12 @@ pub struct Record<'a> {
     pub next: &'a [u16],
 }
 
+/// The highest control byte that takes an argument in a text of the
+/// parsec1994 generation: `01`, `02` and `03` do.
+const CONTROLS_1994: u8 = 3;
+/// The same in a text of the 1993 program: `01` and `02` do.
+const CONTROLS_1993: u8 = 2;
+
 /// One `II` blob: a count of lines and the mode word.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Dialogue {
@@ -94,6 +100,42 @@ impl Dialogue {
     /// a zero that is the argument of a `01`, `02` or `03` control does not
     /// end it.
     pub fn parse(data: &[u8]) -> Result<Self> {
+        Self::parse_by(data, CONTROLS_1994)
+    }
+
+    /// Parses one `II` blob of the 1993 program, a resource of the
+    /// `DIALOG.DAT` of *Das Telekommando kehrt zurück*: the same records,
+    /// each one's text read the way that program copies it with
+    /// `0A51h:0025h`, which takes an argument after `01` and `02` alone.
+    ///
+    /// The addresses are of that program's `XP01.EXE`. Its player
+    /// `044Eh:0897h` (`0x4D77`) reads a record as the 1994 one does, eight
+    /// bytes from the blob plus four: the id at `+2` (`0x4D94`), the text
+    /// at `+4` (`0x4E0A`–`0x4E15`) and the reply at `+6`
+    /// (`0x4DD2`–`0x4DE0`). The word at `+0` it tests whole
+    /// (`0x4E1F`–`0x4E33`): 0 is a choice among the previous record's
+    /// replies, 1 a line of the player and 2 a line of the other speaker.
+    /// A reply is always a next-list.
+    pub fn parse_1993(data: &[u8]) -> Result<Self> {
+        Self::parse_by(data, CONTROLS_1993)
+    }
+
+    /// Every dialogue of the 1993 program's `DIALOG.DAT`, by number.
+    ///
+    /// The file is one RIB and each resource an `II` blob; there is no
+    /// bank between them. `XP01.EXE` loads it at start (`0x0816`, the name
+    /// at `DS:1351h`) and keeps the table at `[2F54h]` (`0x0842`); a
+    /// dialogue is entry `index` of it (`0x4B6B`–`0x4B81`).
+    pub fn all_1993(rib: &crate::Rib) -> Result<Vec<Self>> {
+        rib.resources
+            .iter()
+            .map(|blob| Self::parse_1993(blob))
+            .collect()
+    }
+
+    /// Parses one `II` blob whose texts take an argument after each of the
+    /// control bytes `1..=controls`.
+    fn parse_by(data: &[u8], controls: u8) -> Result<Self> {
         let head = crate::Record(bytes::<8>(data, 0)?);
         let tag = head.bytes::<0, 2>();
         if tag != *b"II" {
@@ -115,7 +157,7 @@ impl Dialogue {
                     String::new()
                 };
                 Line {
-                    text: record_text(data, usize::from(rec.u16::<0>())),
+                    text: record_text(data, usize::from(rec.u16::<0>()), controls),
                     reply,
                     next,
                     flag: rec.u16::<4>(),
@@ -201,7 +243,18 @@ fn next_list(data: &[u8], off: usize, node_count: usize) -> Vec<u16> {
 /// for zero, so `01 00` (the first ink again) and `02 00` (substitution 0)
 /// are inside the text, and the text ends at the first zero that is not
 /// such an argument.
-fn record_text(data: &[u8], off: usize) -> String {
+///
+/// **The 1993 program's copy has two controls.** `0A51h:0025h` (`0xA535`
+/// in the `XP01.EXE` of *Das Telekommando kehrt zurück*) copies a byte
+/// above 1Fh (`0xA555`), ends at a zero (`0xA559`), copies one above 2
+/// (`0xA55D`), copies a 1 together with the byte after it (`0xA565`–
+/// `0xA56B`), and for a 2 takes the byte after it as an index, whatever
+/// that byte is (`0xA574`). A `03` is a byte like any other there, and a
+/// zero behind it ends the text.
+///
+/// `controls` is the highest control byte that takes an argument:
+/// [`CONTROLS_1994`] or [`CONTROLS_1993`].
+fn record_text(data: &[u8], off: usize, controls: u8) -> String {
     if off == 0 {
         return String::new();
     }
@@ -214,7 +267,7 @@ fn record_text(data: &[u8], off: usize) -> String {
                 end = i;
                 break;
             }
-            1..=3 => {
+            b if b <= controls => {
                 walk.next();
             }
             _ => {}
@@ -245,6 +298,19 @@ mod tests {
         blob.extend_from_slice(b"\x01\x01HEAD\n\x01\x00body \x02\x00!\r\x00tail");
         let read = Dialogue::parse(&blob).unwrap();
         assert_eq!(read.lines[0].text, "\u{1}\u{1}HEAD\n\u{1}\0body \u{2}\0!\r");
+    }
+
+    /// The 1993 copy takes an argument after `01` and `02` and none after
+    /// `03`: a zero behind a `03` ends a 1993 text and not a 1994 one.
+    #[test]
+    fn a_three_is_no_control_in_a_1993_text() {
+        let mut blob = b"II\x01\x00\x01\x00\x00\x00".to_vec();
+        blob.extend_from_slice(&[16, 0, 0, 0, 0, 0, 0, 0]);
+        blob.extend_from_slice(b"\x01\x00name \x02\x00 \x03\x00tail\x00");
+        let by_1993 = Dialogue::parse_1993(&blob).unwrap();
+        assert_eq!(by_1993.lines[0].text, "\u{1}\0name \u{2}\0 \u{3}");
+        let by_1994 = Dialogue::parse(&blob).unwrap();
+        assert_eq!(by_1994.lines[0].text, "\u{1}\0name \u{2}\0 \u{3}\0tail");
     }
 
     #[test]

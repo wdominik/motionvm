@@ -55,12 +55,11 @@ use crate::draw;
 use crate::error::Result;
 use crate::exe::Image;
 use crate::num;
+use crate::titles::parsec1994::Request;
 use crate::titles::parsec1994::cursor::Slot as TimerSlot;
 use crate::titles::parsec1994::keyboard::{KeyMap, Keyboard, Route};
-use crate::titles::parsec1994::{RETRACE_DEN, RETRACE_NUM, Request};
+use crate::titles::pc::{PIT_HZ, RETRACE_DEN, RETRACE_NUM};
 
-/// Cycles a second of the timer chip.
-const PIT_HZ: u64 = 1_193_182;
 /// The time base a title's retrace is counted on, the game's own.
 const FRAME_BASE: std::num::NonZeroU64 = std::num::NonZeroU64::new(PIT_HZ * RETRACE_DEN).unwrap();
 /// The hundredth's period: `0xC128` takes the elapsed cycles off

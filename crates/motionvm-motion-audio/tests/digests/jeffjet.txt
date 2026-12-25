@@ -6,11 +6,11 @@
 # where a rendered frame may not. See motionvm-motion-testutil's
 # `digest` module for what each one covers.
 tune_1  0xee9b4e47338e772c
-tune_2  0x94812c91fbea49f0
+tune_2  0xef64c481b6713c23
 tune_3  0x4e766a27af376386
-tune_4  0x98ff395eec0bdf0d
+tune_4  0xb25fa7c5e147561d
 tune_5  0x9ce5f09cf3321d20
 tune_6  0xdf181483990eb8cf
-tune_7  0x9a348e26d9249c92
-tune_8  0xd38a627b07aa9b4c
+tune_7  0x75ad1e458ed2302c
+tune_8  0x22d99741b9cd3fe6
 tune_9  0x230929ffd4c792a7

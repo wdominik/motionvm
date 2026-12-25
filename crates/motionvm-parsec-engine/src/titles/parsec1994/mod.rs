@@ -77,7 +77,6 @@ pub(crate) use anim::{AniRun, Body};
 pub(crate) use clock::{BiosTick, Clock};
 pub(crate) use cursor::PointerMap;
 pub(crate) use dialogue::Event;
-pub(crate) use effects::{RETRACE_DEN, RETRACE_NUM};
 pub(crate) use keyboard::{KeyMap, Route as KeyRoute};
 use logic::LogicTable;
 #[cfg(test)]

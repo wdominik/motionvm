@@ -26,21 +26,21 @@ effect_17  0x8359df0e046bdeea  anchored: the driver's own mixer, run on the same
 effect_18  0x4230237fccd4222e  anchored: the driver's own mixer, run on the same plays
 effect_19  0xd941fe14a317e156  anchored: the driver's own mixer, run on the same plays
 effect_20  0x1bac28212967ddb1  anchored: the driver's own mixer, run on the same plays
-module_00  0xf28db9d88405cd40
-module_01  0x838877a6ef6d7e77
+module_00  0xb665a88d502ac95a
+module_01  0xbef2cdf330b9ec61
 module_02  0x5da924b587c33821
 module_03  0xaea4e1a8e9808520
-module_04  0x85f411fab5fee7c8
+module_04  0xaf495bd119f851e9
 module_05  0xa663ecaa9a19ecd2
-module_06  0x6c343fb06432a97e
+module_06  0x9a4d3bbcf0bd1961
 module_07  0xcdd5b1f4dc11cbf3
 module_08  0x2126580f97edd00c
-module_09  0x942ef73543935cc6
+module_09  0x9abdd7358768b982
 module_10  0xf7beea4d34d9d830
-module_11  0xd5b0e8a52258da04
-module_12  0xf828317078988743
+module_11  0xa35c251d6713e99e
+module_12  0x63dad01fb85e44b9
 module_13  0x431d6162da4bc8d8
-module_14  0x3efa9926c6ca57a3
+module_14  0xe7952ccbc949cd97
 module_15  0x59677263ea5b31bf
 voices_00  0xea142d5878bb12d0  anchored: the driver's own mixer, run on the same plays
 voices_01  0x8c906091b9f0da7a  anchored: the driver's own mixer, run on the same plays

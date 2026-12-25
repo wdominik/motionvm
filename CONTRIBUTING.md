@@ -12,24 +12,27 @@ Spiel mit Eddie M.* (1994, on `STERN.EXE`) and *Victor Loomes – Das Spiel* (on
 `LL.EXE`, 1993-05-20) — the last four on older builds of that same 16-bit
 engine, the last of them three years older than the first and in an earlier
 framing of the container. The second is PARSEC, Norbert Schmidt's adventure
-engine, with *Dunkle Schatten*, *Captain Zins* and *Bi-Fi 2* (all 1994, each
-`XP00.EXE` and `XP01.EXE`), games that are compiled C programs rather than
-data on an interpreter. The third is adgames, ad games' 32-bit DOS/4G program
-for *Crazy Circus* (1995, `CRAZY.EXE`), compiled Watcom C as well. motionvm
-runs the MOTION originals' compiled Forth bytecode natively and carries the
-PARSEC and adgames originals' logic re-expressed from their programs, and one
-hard constraint shapes every convention in this document: **the original
-binary a game ships with is the authority on what that engine does.** Code
-here is not merely correct or incorrect; it is faithful or unfaithful, and
-fidelity is established by evidence, not by plausibility. The code runs these
-today: Dunkle Schatten 2 end to end on the 32-bit engine, Checker 2000's
-boards and story on its earlier build, and Die Enviro-Kids greifen ein —
-intro, locations, walk, conversations, music, saves — with Jeff Jet, Hilfe für
-Amajambere, Victor Loomes and Falsches Spiel mit Eddie M. on the 16-bit one;
-Dunkle Schatten from its title program through the game, its rooms, the forest
-and the maze, its dialogue, options and saved game, and its music, to its end;
-and Captain Zins the same way, from its title program to the parade at its
-end; and Bi-Fi 2 the same way, from its title program to the credits at its
+engine, with *Dunkle Schatten*, *Captain Zins* and *Bi-Fi 2* (all 1994) and
+*Das Telekommando kehrt zurück* (1993), each `XP00.EXE` and `XP01.EXE`, games
+that are compiled C programs rather than data on an interpreter. The third is
+adgames, ad games' 32-bit DOS/4G program for *Crazy Circus* (1995,
+`CRAZY.EXE`), compiled Watcom C as well. motionvm runs the MOTION originals'
+compiled Forth bytecode natively and carries the PARSEC and adgames originals'
+logic re-expressed from their programs, and one hard constraint shapes every
+convention in this document: **the original binary a game ships with is the
+authority on what that engine does.** Code here is not merely correct or
+incorrect; it is faithful or unfaithful, and fidelity is established by
+evidence, not by plausibility. The code runs these today: Dunkle Schatten 2
+end to end on the 32-bit engine, Checker 2000's boards and story on its
+earlier build, and Die Enviro-Kids greifen ein — intro, locations, walk,
+conversations, music, saves — with Jeff Jet, Hilfe für Amajambere, Victor
+Loomes and Falsches Spiel mit Eddie M. on the 16-bit one; Dunkle Schatten from
+its title program through the game, its rooms, the forest and the maze, its
+dialogue, options and saved game, and its music, to its end; and Captain Zins
+the same way, from its title program to the parade at its end; and Bi-Fi 2 the
+same way, from its title program to the credits at its end; and Das
+Telekommando kehrt zurück, on the library's older generation, from its title
+program through its rooms, dialogues, options and saved game to its
 end; and Crazy Circus from its intro through its five chapters and the eight
 minigames it launches to its credits. The MOTION side is written for the
 engine rather than for those games: what a further MOTION game would need is
@@ -82,11 +85,13 @@ plays today, one for the savegames, and one switch:
   of Dunkle Schatten's (`XP00.EXE`, `XP01.EXE` and `RESOURCE/`);
   `GAMEDATA_CAPZINS` — a copy of Captain Zins's (`XP00.EXE`, `XP01.EXE` and
   `RESOURCE/`); `GAMEDATA_BIFI2` — a copy of Bi-Fi 2's (`XP00.EXE`, `XP01.EXE`
-  and `RESOURCE/`); `GAMEDATA_CRAZY` — the `CRAZY-CD` folder of an installed
-  Crazy Circus (`CRAZY.EXE`, its archives and `SUB1/`–`SUB8/`). Each defaults
-  to a sibling directory of this checkout (`../games/DS2`, `../games/CHECKER`,
-  `../games/ENVIRO`, `../games/JEFFJET`, `../games/HFA`, `../games/VLOOMES`,
-  `../games/EDDIEM`, `../games/DS1`, `../games/CAPZINS`, `../games/BIFI2`,
+  and `RESOURCE/`); `GAMEDATA_TELEKOM2` — a copy of Das Telekommando kehrt
+  zurück's (`XP00.EXE`, `XP01.EXE` and `RESOURCE/`); `GAMEDATA_CRAZY` — the
+  `CRAZY-CD` folder of an installed Crazy Circus (`CRAZY.EXE`, its archives
+  and `SUB1/`–`SUB8/`). Each defaults to a sibling directory of this checkout
+  (`../games/DS2`, `../games/CHECKER`, `../games/ENVIRO`, `../games/JEFFJET`,
+  `../games/HFA`, `../games/VLOOMES`, `../games/EDDIEM`, `../games/DS1`,
+  `../games/CAPZINS`, `../games/BIFI2`, `../games/TELEKOM2`,
   `../games/CRAZY-CD`), and that default is only passed on when the data is
   really there — so `just check` is green on a machine with no copy of a game,
   with that game's data-dependent tests skipping. A path you name yourself is
@@ -95,8 +100,10 @@ plays today, one for the savegames, and one switch:
   container: they all ship a `DATA.-1-`. The two 32-bit games both ship
   `001.RSC` and `ENGINE.EXE`, so each is probed for the file the other lacks —
   Dunkle Schatten 2's loose `000.PAL`, Checker 2000's `ENGINE.RSC`. The three
-  PARSEC games are probed for their room containers, `RESOURCE/DSROOM.DAT`,
-  `RESOURCE/CZROOM.DAT` and `RESOURCE/BFROOM.DAT`, which no other game ships,
+  PARSEC games of 1994 are probed for their room containers,
+  `RESOURCE/DSROOM.DAT`, `RESOURCE/CZROOM.DAT` and `RESOURCE/BFROOM.DAT`,
+  which no other game ships, Das Telekommando kehrt zurück for the first of
+  its room files, `RESOURCE/ROOM00.DAT`,
   and Crazy Circus for its program, `CRAZY.EXE`. Each reaches the suite as
   `MOTIONVM_GAMEDATA_<SLUG>`.
 - `SAVES` — the directory the games' own save directories are under, for the
@@ -121,7 +128,8 @@ from a run that passes everything, so a mistyped path would otherwise report
 green without executing a line.
 
 **Running.** `just run ds2`, and the same for `checker`, `enviro`, `jeffjet`,
-`hfa`, `vloomes`, `eddiem`, `ds1`, `capzins` and `bifi2`. The slug is required: no game is the one you
+`hfa`, `vloomes`, `eddiem`, `ds1`, `capzins`, `bifi2`, `telekom2` and `crazy`.
+The slug is required: no game is the one you
 get for saying `just run`. This builds in release mode, and that is not
 optional ceremony: the frontend is a software renderer that walks every
 physical window pixel on the CPU, and at opt-level 0 the result is a
@@ -507,9 +515,11 @@ are all the family's answers, made behind `motionvm-motion`.
 
 ### PARSEC's placement
 
-PARSEC has one generation, `parsec1994`, so its rule has two kinds rather
-than three: with one generation read, there is no level above it whose
-claims would have to hold for another. What belongs to **the game** is
+PARSEC plays two generations, `parsec1994` and `parsec1993`, and its rule has
+two kinds rather than three: each generation stands on its own, and there is
+no level above them whose claims would have to hold for both. What follows is
+`parsec1994`'s, which three games share; `parsec1993`'s is below it. What
+belongs to **the game** is
 code under `titles/<slug>/` in `motionvm-parsec-engine` — `titles/ds1/`,
 `titles/capzins/`, `titles/bifi2/` — its build in
 `build.rs` (the values of every map the generation reads, the file names,
@@ -541,6 +551,20 @@ sentence names *Dunkle Schatten* or `XP01.EXE`. The location logic reaches
 the generation through one trait, `Api`, so that the same logic runs
 against the engine and against the stand-in that holds it to the
 original's traces.
+
+The second generation is `parsec1993`, the library *Das Telekommando kehrt
+zurück* is linked against. It has a directory of its own,
+`titles/parsec1993/`, laid out as `titles/parsec1994/` is: the install as a
+host has it (`install.rs`), the main routine and its loop (`program.rs`), the
+title program's run (`title/`), the library behind the boundary (`runtime.rs`,
+`runtime/`), and its own `Api` and trace runner. The game's build, its rooms'
+logic, its title program's screens and its tests are under `titles/telekom2/`.
+Nothing of `parsec1994` is assumed to hold for it: a routine becomes code the
+two share only when both programs' bodies have been read and found the same,
+and a name that carries no year stays `parsec1994`'s until then. What the two
+do share is the machine around both (`titles/pc.rs`) and the form of a trace
+case and of its digest (`titles/trace_case.rs`), which say nothing about
+either program.
 
 ### adgames's placement
 
@@ -805,7 +829,8 @@ Behavior is matched to the original binary of the generation in question —
 `ENGINE.EXE` V0.06.06/R109 and its earlier build V0.04.15/R78 for the 32-bit
 engine, `ENVIRO.EXE` and its older builds `BMZ.EXE`, `HPPLAY.EXE`, `STERN.EXE`
 and `LL.EXE` for the 16-bit one, Dunkle Schatten's `XP00.EXE` and `XP01.EXE`
-for PARSEC, and `CRAZY.EXE` with the child programs it launches for adgames.
+for PARSEC's 1994 generation and Das Telekommando kehrt zurück's for the one
+of 1993, and `CRAZY.EXE` with the child programs it launches for adgames.
 When motionvm and the original disagree, motionvm is wrong — unless the
 divergence is recorded, which is what stops anyone "fixing" a deliberate
 decision. **The record is the family's `departures.md` —

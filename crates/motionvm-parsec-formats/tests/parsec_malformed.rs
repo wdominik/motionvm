@@ -10,7 +10,7 @@
 
 use motionvm_parsec_formats::fgroup::open_dat;
 use motionvm_parsec_formats::lz::decompress;
-use motionvm_parsec_formats::{Dialogue, HotspotTable, P2l, Picture, Rib, Room};
+use motionvm_parsec_formats::{Dialogue, HotspotTable, P2l, Picture, Rib, Room, WalkGraph};
 
 /// A RIB header whose bufSize would allocate more than the decoder allows.
 #[test]
@@ -62,6 +62,29 @@ fn a_hotspot_count_that_overruns_is_refused() {
     let mut v = vec![8, 0, 0, 0, 0, 0, 50, 0, 0, 0, 0, 0];
     v.resize(30, 0);
     assert!(HotspotTable::parse(&v).is_err());
+}
+
+/// Two walk graphs behind headers 28h apart are both read by the 1993
+/// reading, and a file that ends inside the second header yields the first
+/// alone.
+#[test]
+fn two_1993_walk_graphs_are_found_twenty_eight_hex_apart() {
+    let mut v = vec![0u8; 4 + 2 * 0x28];
+    v[0] = 2;
+    let nodes = |v: &mut Vec<u8>, at: usize, n: u16| {
+        let off = u16::try_from(v.len()).unwrap();
+        v[at..at + 2].copy_from_slice(&n.to_le_bytes());
+        v[at + 4..at + 6].copy_from_slice(&off.to_le_bytes());
+        v[at + 8..at + 10].copy_from_slice(&off.to_le_bytes());
+        v.resize(v.len() + 16 * usize::from(n), 0);
+    };
+    nodes(&mut v, 4, 3);
+    nodes(&mut v, 4 + 0x28, 2);
+    let graphs = WalkGraph::parse_all_1993(&v);
+    assert_eq!(graphs.len(), 2);
+    assert_eq!((graphs[0].nodes.len(), graphs[1].nodes.len()), (3, 2));
+    v.truncate(4 + 0x28 + 4);
+    assert!(WalkGraph::parse_all_1993(&v).len() <= 1);
 }
 
 /// An II blob without the tag is refused.

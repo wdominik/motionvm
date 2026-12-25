@@ -59,6 +59,15 @@ struct Channel {
     volume: u16,
 }
 
+/// Whether the row goes on to the next channel after an event.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Fate {
+    /// It does.
+    On,
+    /// The song is over here: a channel ended with its key down.
+    Cut,
+}
+
 /// The driver's playing state: the tick at `0xa71`, rebuilt.
 #[derive(Debug)]
 pub struct Sequencer {
@@ -91,6 +100,11 @@ pub struct Sequencer {
     /// cell holds the file's own stub (`0x57e`, a bare `retf`), which a
     /// digital driver has not replaced.
     calls: Option<Vec<Call>>,
+    /// The build with its trailer at `0x1166` tells the level in its own
+    /// way: every start at full, even one that fades in (`0xdab`), and a
+    /// fade's levels on the way only while channel 0 has events left
+    /// (`0xc16`).
+    early_levels: bool,
 }
 
 impl Sequencer {
@@ -128,6 +142,7 @@ impl Sequencer {
             car_ops: driver.car_ops,
             notes: driver.notes,
             calls: linked.then(Vec::new),
+            early_levels: driver.early_levels,
         };
         seq.prime();
         seq
@@ -190,7 +205,8 @@ impl Sequencer {
     /// `0xcb4`: the song's head into the driver state, the streams at their
     /// starts. The countdown comes out one under the speed, so the first
     /// row falls on the `speed`th tick. Its last act is the start callback
-    /// with the level word as it stands (`0xda3`).
+    /// with the level word as it stands (`0xda3`) — or at full, in the build
+    /// that says so whatever the level is.
     fn prime(&mut self) {
         self.ticks_per_row = self.song.speed;
         self.period = period_of(self.song.tempo);
@@ -200,7 +216,11 @@ impl Sequencer {
             chan.at = usize::from(self.song.channels[ch]);
             chan.next_row = 0;
         }
-        let level = num::word((self.fade_pos >> 8) & 0xFFFF);
+        let level = if self.early_levels {
+            0x100
+        } else {
+            num::word((self.fade_pos >> 8) & 0xFFFF)
+        };
         self.call(Call::Start { level });
     }
 
@@ -354,23 +374,29 @@ impl Sequencer {
         self.countdown += i16::from(self.ticks_per_row);
 
         loop {
-            let mut live = 0;
+            // `0xab7`–`0xb1a`: one event a channel, from 8 down to 0. A
+            // channel counts for the row it ends in (`0xad3` counts before
+            // the stream is read), so the song is over a row after its last
+            // channel — but at once, the channels below unread, where a
+            // channel ends with its key down (`0xb24`).
+            let mut counted = false;
+            let mut cut = false;
             for ch in (0..9).rev() {
-                // `0xadf`: every event that is due runs — a zero delay
-                // chains events inside one row — and a channel that dies
-                // under its events no longer counts as live.
-                while self.channels[ch].at != 0 && self.channels[ch].next_row <= self.row {
-                    self.event(ch, out);
+                if self.channels[ch].at == 0 {
+                    continue;
                 }
-                if self.channels[ch].at != 0 {
-                    live += 1;
+                counted = true;
+                if self.channels[ch].next_row <= self.row && self.event(ch, out) == Fate::Cut {
+                    cut = true;
+                    break;
                 }
             }
-
-            let (row, wrapped) = self.row.overflowing_add(1);
-            self.row = row;
-            if live != 0 && !wrapped {
-                break;
+            if counted && !cut {
+                let (row, wrapped) = self.row.overflowing_add(1);
+                self.row = row;
+                if !wrapped {
+                    break;
+                }
             }
             // `0xb26`: the song is over. The passes are compared unsigned,
             // so `-1` loops forever — and the loop is gapless: the fresh
@@ -395,21 +421,18 @@ impl Sequencer {
     }
 
     /// One event off a channel's stream — the decoder at `0x890`.
-    fn event(&mut self, ch: usize, out: &mut Vec<Write>) {
+    fn event(&mut self, ch: usize, out: &mut Vec<Write>) -> Fate {
         let Some(&flags) = self.song.bytes.get(self.channels[ch].at) else {
-            self.channel_end(ch, out);
-            return;
+            return self.channel_end(ch, out);
         };
         self.channels[ch].at += 1;
         if flags == 0 {
-            self.channel_end(ch, out);
-            return;
+            return self.channel_end(ch, out);
         }
         if flags != 0x80 {
             if flags & 0x01 != 0 {
                 let Some(instrument) = self.u16_operand(ch) else {
-                    self.channel_end(ch, out);
-                    return;
+                    return self.channel_end(ch, out);
                 };
                 self.instrument(ch, usize::from(instrument), out);
             }
@@ -418,8 +441,7 @@ impl Sequencer {
                 // inverted out of it, the KSL bits kept beside it, exactly
                 // like the instrument's own level byte.
                 let Some(volume) = self.u8_operand(ch) else {
-                    self.channel_end(ch, out);
-                    return;
+                    return self.channel_end(ch, out);
                 };
                 self.channels[ch].volume =
                     u16::from((volume & 0x3F) ^ 0x3F) | (u16::from(volume & 0xC0) << 8);
@@ -439,8 +461,7 @@ impl Sequencer {
                 let key = (u16::from(self.shadow[0xb0 + ch] | flags) & 0x20) << 8;
                 let word = if flags & 0x08 != 0 {
                     let Some(note) = self.u8_operand(ch) else {
-                        self.channel_end(ch, out);
-                        return;
+                        return self.channel_end(ch, out);
                     };
                     // The note byte is twice the semitone: a byte offset
                     // into the word table (`0x9be`).
@@ -454,8 +475,7 @@ impl Sequencer {
                     let mut word = self.channels[ch].freq;
                     if flags & 0x10 != 0 {
                         let Some(raw) = self.u16_operand(ch) else {
-                            self.channel_end(ch, out);
-                            return;
+                            return self.channel_end(ch, out);
                         };
                         word = raw;
                     }
@@ -470,31 +490,37 @@ impl Sequencer {
             let rest = flags & 0xC0;
             if rest == 0x40 {
                 let Some(tempo) = self.u16_operand(ch) else {
-                    self.channel_end(ch, out);
-                    return;
+                    return self.channel_end(ch, out);
                 };
                 self.period = period_of(tempo);
             } else if rest != 0 {
                 // `0xa6f`: a flag the decoder does not know ends the
                 // channel — no stream of the shipped songs carries one.
-                self.channel_end(ch, out);
-                return;
+                return self.channel_end(ch, out);
             }
         }
         let Some(&delay) = self.song.bytes.get(self.channels[ch].at) else {
-            self.channel_end(ch, out);
-            return;
+            return self.channel_end(ch, out);
         };
         self.channels[ch].at += 1;
         self.channels[ch].next_row = self.channels[ch].next_row.wrapping_add(u16::from(delay));
+        Fate::On
     }
 
-    /// `0x868`: the stream is over; the channel keys off and goes dead.
-    fn channel_end(&mut self, ch: usize, out: &mut Vec<Write>) {
-        let b0 = 0xb0 + num::reg(ch);
-        let val = self.shadow[usize::from(b0)] & !0x20;
-        self.write(out, b0, val);
+    /// `0x868`: the stream is over; the channel keys off and goes dead. The
+    /// carry that sends the song to its end (`0xb24`) is the borrow of the
+    /// register write's comparison with the shadow (`0x7e5`), which only a
+    /// key taken off leaves.
+    fn channel_end(&mut self, ch: usize, out: &mut Vec<Write>) -> Fate {
         self.channels[ch].at = 0;
+        self.channels[ch].next_row = 0;
+        let b0 = 0xb0 + num::reg(ch);
+        let val = self.shadow[usize::from(b0)];
+        if val & 0x20 == 0 {
+            return Fate::On;
+        }
+        self.write(out, b0, val & 0x1F);
+        Fate::Cut
     }
 
     /// The instrument load (`0x898`–`0x9e0`): eleven raw register values,
@@ -593,7 +619,7 @@ impl Sequencer {
             let val = (v | num::hi(self.channels[ch].volume)) ^ 0x3F;
             self.write(out, reg, val);
         }
-        if !ended {
+        if !ended && !(self.early_levels && self.channels[0].at == 0) {
             self.call(Call::Volume { level });
         }
     }

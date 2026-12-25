@@ -5,7 +5,7 @@
 # fixture derived from the game's data, which is why it may live here
 # where a rendered frame may not. See motionvm-motion-testutil's
 # `digest` module for what each one covers.
-tune_1  0xe7e497bb20977c82
+tune_1  0x69dd4519e9809c3d
 tune_2  0xcad2a58fd1d352fa
 tune_3  0x4b7b8246196939b6
-tune_4  0x4f47e7bf78b41216
+tune_4  0xc6627a7f797daa75

@@ -481,15 +481,16 @@ fn every_game_has_a_module_of_its_own() {
 /// A PARSEC game is a compiled program rather than data on a shared
 /// interpreter, so its module is a directory — its address map, its room
 /// handlers, its puzzle logic — under `titles/`, beside the directory of
-/// the `parsec1994` generation, the library the program is built on. The
-/// slugs are spelled out for the reason the MOTION test above gives.
+/// the generation its program is built on: `parsec1994` for three of them,
+/// `parsec1993` for `telekom2`. The slugs are spelled out for the reason the
+/// MOTION test above gives.
 #[test]
 fn every_parsec_game_has_a_module_of_its_own() {
     let dir = crates_dir()
         .join("motionvm-parsec-engine")
         .join("src")
         .join("titles");
-    let games = ["bifi2", "capzins", "ds1"];
+    let games = ["bifi2", "capzins", "ds1", "telekom2"];
     for slug in games {
         let path = dir.join(slug).join("mod.rs");
         assert!(
@@ -498,7 +499,7 @@ fn every_parsec_game_has_a_module_of_its_own() {
             path.display()
         );
     }
-    // What else is a directory there is the generation a game's program is
+    // What else is a directory there is a generation a game's program is
     // built on, not a game.
     let mut extra: Vec<String> = fs::read_dir(&dir)
         .unwrap_or_else(|e| panic!("{} cannot be read: {e}", dir.display()))
@@ -510,7 +511,7 @@ fn every_parsec_game_has_a_module_of_its_own() {
     extra.sort();
     assert_eq!(
         extra,
-        ["parsec1994"],
+        ["parsec1993", "parsec1994"],
         "an unexpected directory sits among the games'"
     );
 }

@@ -92,6 +92,44 @@ pub(crate) fn scan(key: Key) -> Option<u8> {
     })
 }
 
+/// The word the BIOS puts into its buffer for `press`, for a program that
+/// reads the buffer itself: the character low, the scan code high. `None`
+/// for a key it has none for. A character typed by a key without a scan
+/// code here stands alone, as one typed by its number does.
+pub(crate) fn word(press: &KeyPress) -> Option<u16> {
+    let code = scan(press.key).unwrap_or(0);
+    let (character, code) = match press.key {
+        Key::Escape => (27, code),
+        Key::Enter => (13, code),
+        Key::Backspace => (8, code),
+        Key::Space => (b' ', code),
+        Key::Tab => (if press.shift { 0 } else { 9 }, code),
+        Key::Function(f @ 1..=10) => {
+            let first = if press.shift { 0x54 } else { 0x3B };
+            (0, first + f - 1)
+        }
+        Key::Function(_) => return None,
+        Key::Home
+        | Key::Up
+        | Key::PageUp
+        | Key::Left
+        | Key::Right
+        | Key::End
+        | Key::Down
+        | Key::PageDown
+        | Key::Insert
+        | Key::Delete => (0, code),
+        _ => {
+            let character = u8::try_from(press.text?).ok()?;
+            if !(0x20..0x7F).contains(&character) {
+                return None;
+            }
+            (character, code)
+        }
+    };
+    Some(u16::from_le_bytes([character, code]))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -114,6 +152,28 @@ mod tests {
         assert_eq!(code(&press(Key::Enter, None, false)), Some(13));
         assert_eq!(code(&press(Key::Tab, None, false)), Some(9));
         assert_eq!(code(&press(Key::Tab, None, true)), Some(0x10F));
+    }
+
+    /// The words the parsec1993 generation's library tells keys apart by.
+    #[test]
+    fn a_key_has_the_bios_word() {
+        for (key, text, shift, want) in [
+            (Key::Escape, None, false, Some(0x011B)),
+            (Key::Enter, None, false, Some(0x1C0D)),
+            (Key::Backspace, None, false, Some(0x0E08)),
+            (Key::Tab, None, false, Some(0x0F09)),
+            (Key::Tab, None, true, Some(0x0F00)),
+            (Key::Space, Some(' '), false, Some(0x3920)),
+            (Key::Function(10), None, false, Some(0x4400)),
+            (Key::Function(10), None, true, Some(0x5D00)),
+            (Key::Up, None, false, Some(0x4800)),
+            (Key::Letter(b'Z'), Some('y'), false, Some(0x2C79)),
+            (Key::Other, Some('-'), false, Some(0x002D)),
+            (Key::Other, Some('ü'), false, None),
+            (Key::Other, None, false, None),
+        ] {
+            assert_eq!(word(&press(key, text, shift)), want, "{key:?} {shift}");
+        }
     }
 
     #[test]

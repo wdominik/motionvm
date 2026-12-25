@@ -14,7 +14,9 @@ crate that holds it.
 |---|---|---|
 | `--loc N` | the command line | Starts in location `N` through the game's own request cell, once startup is over — the intro is skipped, not faked |
 | `--entry E` | the command line | Refused, with `--loc` or without: a MOTION game is asked for a location by its number alone, so there is no arrival point to name |
-| `--no-sound` | the command line | Opens no audio device; the music sink is never installed and the game plays silent |
+| `--no-music` | the command line | The tunes are asked for and not played; samples and speech are |
+| `--no-effects` | the command line | The samples, speech among them, are asked for and not played; the music is |
+| `--no-sound` | the command line | Opens no audio device; the game renders its sound all the same and nobody hears it |
 | `MOTIONVM_PERF=1` | the environment | Once a second: presents per second, the engine's compose time, the window's blit-and-present time and its worst case, and the window's scale pair; also what the audio device settled on |
 | `MOTIONVM_LOG=1` or `=<path>` | the environment | Appends every line the window prints to `motionvm.log` beside `saves/`, or to the path — the lines a windowed build otherwise loses |
 | F12 | the window | Freezes the frame clock and writes the composed picture as an indexed PNG to `shot.png` beside `saves/`; the path and the frame number are printed. Press again to run on |

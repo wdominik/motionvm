@@ -220,6 +220,8 @@ fn invalid_or_conflicting_declarations_are_rejected() {
         "loc",
         "entry",
         "no-sound",
+        "no-music",
+        "no-effects",
         "",
         "Bad",
         "two--words",

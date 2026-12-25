@@ -27,6 +27,7 @@ fn reference(dir: &Path, rate: u32) -> (Box<dyn Runtime>, Box<dyn music::Rendere
         &game.music_driver().unwrap(),
         game.dac_driver().unwrap(),
         rate,
+        Default::default(),
     )
     .unwrap();
     game.set_music(sink);
@@ -41,6 +42,46 @@ fn native_steps_latches_and_pcm_match_with_audio_yields() {
         return;
     };
     compare(&dir);
+}
+
+/// The same for the game of 1993, whose native wait is one interrupt of the
+/// timer: both larger quanta are longer than it.
+#[test]
+fn an_interrupt_s_wait_matches_as_well() {
+    let Some(dir) = motionvm_parsec_testutil::gamedata_telekom2() else {
+        eprintln!("skipping: no Das Telekommando kehrt zurück gamedata");
+        return;
+    };
+    compare(&dir);
+}
+
+/// The title program's song and every room's song of the game of 1993 are
+/// heard, each a while after the jump there; the one before it has faded.
+#[test]
+fn the_songs_of_1993_are_heard() {
+    let Some(dir) = motionvm_parsec_testutil::gamedata_telekom2() else {
+        eprintln!("skipping: no Das Telekommando kehrt zurück gamedata");
+        return;
+    };
+    let config = StartConfig::default();
+    let rate = usize::try_from(config.audio.render_rate.get()).unwrap();
+    let mut game = PARSEC.open(&dir).unwrap();
+    let mut heard = Recording::default();
+    game.start(&config, &mut heard).unwrap();
+    // The title program first, and rooms of different songs.
+    for place in [None, Some(0), Some(5), Some(4), Some(14), Some(20)] {
+        if let Some(room) = place {
+            game.request_location(LocationRequest::at(room)).unwrap();
+        }
+        heard.0.clear();
+        while heard.0.len() < 14 * rate {
+            game.step(&mut heard).unwrap();
+        }
+        let late = &heard.0[8 * rate..];
+        let loudest = late.iter().flatten().map(|v| v.unsigned_abs()).max();
+        assert!(loudest > Some(1_000), "{place:?}: {loudest:?}");
+    }
+    assert_eq!(game.diagnostics(), []);
 }
 
 /// The reference takes each wait's commands and sound in one piece at the

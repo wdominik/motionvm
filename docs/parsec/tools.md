@@ -2,15 +2,25 @@
 
 # motionvm-parsec-tools
 
-*The command-line inspector, built from a checkout. It reads the `RESOURCE/` files of the PARSEC games motionvm plays and writes out what it finds; what those files are is documented under [formats](README.md#formats).*
+*The command-line inspector, built from a checkout. It reads the `RESOURCE/` files of the PARSEC games and writes out what it finds; what those files are is documented under [formats](README.md#formats).*
 
 `motionvm-parsec-tools` reads the containers of a Dunkle Schatten,
 Captain Zins or Bi-Fi 2 installation and writes what it finds as ordinary files or
 lines. It asks less of a directory than the player does: the `RESOURCE/`
 directory with the game's room container in it — `DSROOM.DAT`,
 `CZROOM.DAT` or `BFROOM.DAT` — is what tells it which game is there, and each command
-reads only the files it names. A directory without the room container is
+reads only the files it names. A directory with neither a room container nor
+the room files of the game below is
 refused with a sentence, rather than read until some file is missing.
+
+It also reads [*Das Telekommando kehrt zurück*](games/telekom2/README.md),
+told by its room files (`RESOURCE/ROOM00.DAT`): `info`, `extract`, `picture`,
+`rib`, `room` and `dialogues` work on its directory. `room` takes the number
+of a room file and lists a hotspot's texts by slot, without the verbs the 1994
+handlers give them; `dialogues` lists the 66 dialogues of its `DIALOG.DAT` by
+number, each record with its kind, its id and the records its reply leads to.
+`registers` needs a 1994 music library and says so: the game ships no
+`PSMP2L.DAT`.
 
 Every command takes the game directory as its first argument — the one
 holding `XP01.EXE` and `RESOURCE/`; `--help` prints the same summary this

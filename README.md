@@ -23,6 +23,7 @@ PARSEC, and adgames:
 | Game | Year | Commissioned by | Made by | Engine |
 |---|---|---|---|---|
 | *Victor Loomes – Das Spiel* | 1993 | LBS (Landesbausparkasse) | Promotion Software GmbH, Reutlingen | **MOTION 16-bit** — `LL.EXE` |
+| *Das Telekommando kehrt zurück* | 1993 | Telekom | The Art Department and freelance development, by the pictures of its title program | **PARSEC** — `XP00.EXE` and `XP01.EXE` |
 | *Bi-Fi 2 - Action in Hollywood* | 1994 | the files name only the brand of the title, Bi-Fi | The Art Department and freelance development, by the logos of its title program | **PARSEC** — `XP00.EXE` and `XP01.EXE` |
 | *Captain Zins* | 1994 | Dresdner Bank | The Art Department and freelance development, by the logos of its title program | **PARSEC** — `XP00.EXE` and `XP01.EXE` |
 | *Dunkle Schatten* | 1994 | Bundesministerium des Innern | The Art Department WA GmbH, Bochum, with freelance development | **PARSEC** — `XP00.EXE` and `XP01.EXE` |
@@ -51,7 +52,11 @@ second PARSEC title, plays from its title program to its end, its location
 logic held routine by routine against the original's, and its title program
 and its end against recordings of it. Bi-Fi 2, the third, plays the same way,
 from its title program through the studio's floors to the credits at its end,
-on an older build of the same library. Crazy Circus plays from its intro
+on an older build of the same library. Das Telekommando kehrt zurück, the
+oldest of the PARSEC titles, runs on the library's generation before theirs:
+its rooms' logic, its title program, its dialogues and its ends are held
+against the original's own programs, while no run through the whole game is
+part of the checks yet. Crazy Circus plays from its intro
 through its five chapters to its credits, the eight minigames it launches
 included, its story held stretch by stretch against recordings of the original
 running under DOSBox. What is particular to each one is on its own pages in
@@ -126,7 +131,9 @@ motionvm [GAMEDIR] [options]
 
   --loc N       start in location N instead of where the game would begin
   --entry E     with --loc: arrive through the game's own arrival point E
-  --no-sound    do not open an audio device
+  --no-music    play without the music
+  --no-effects  play without the sound effects and the voices
+  --no-sound    do not open an audio device: neither is heard
   -h, --help    the full text, with the game list built from the roster
 ```
 
@@ -152,15 +159,17 @@ afterwards would be one it never entered.
 have several. The MOTION games have none: a location is asked for by its
 number alone, and each of them refuses `--entry` and says so.
 
-The PARSEC games take both, and they mean two things. `--loc N` alone shows
-location N's room as its loader sets it up —
-picture, objects, animations — without entering it: the original only ever
-enters a location through one of its arrival points, and without one no
-handler runs and the player's figure is not in the room. `--loc N --entry E`
-enters it the way the game does, through arrival point E; `127` is the one a
-fresh game starts on. A row of the location table that is not a place walks
-on to the next one, as the game's own path does — in Dunkle Schatten
-`--loc 20` arrives in the Schuppen, location 21.
+The PARSEC games take both. In the three of 1994 they mean two things.
+`--loc N` alone shows location N's room as its loader sets it up — picture, objects,
+animations — without entering it: the original only ever enters a location
+through one of its arrival points, and without one no handler runs and the
+player's figure is not in the room. `--loc N --entry E` enters it the way the
+game does, through arrival point E; `127` is the one a fresh game starts on. A
+row of the location table that is not a place walks on to the next one, as the
+game's own path does — in Dunkle Schatten `--loc 20` arrives in the Schuppen,
+location 21. Das Telekommando kehrt zurück always enters: its locations are
+the rooms 0 to 16 and 19 to 30 and the scenes 32 and 33, and `--loc N` alone
+arrives through a door the game itself has there.
 
 ## What a game needs
 
@@ -180,6 +189,7 @@ Nothing else in an installation is ever opened, so a copy can be this small:
 | Victor Loomes | `DATA.-1-`, `LL.EXE` | `MUSADL.DRV` | 1.1 MB |
 | Falsches Spiel mit Eddie M. | `DATA.-1-`, `DATA.-2-`, `DATA.-3-`, `STERN.EXE` | `MUSADL.DRV` | 2.8 MB |
 | Dunkle Schatten | `XP00.EXE`, `XP01.EXE`; in `RESOURCE/`: `DSROOM.DAT`, `INTROS.DAT`, `EXTROS.DAT`, `DIALOG.DAT`, `PANELS.DAT`, `CMBMOU.DAT`, `PLAY00.DAT` | `RESOURCE/PSMP2L.DAT`, `RESOURCE/PSMDRV.DAT` | 1.4 MB |
+| Das Telekommando kehrt zurück | `XP00.EXE`, `XP01.EXE`; in `RESOURCE/`: `ROOM00.DAT`–`ROOM16.DAT`, `ROOM19.DAT`–`ROOM30.DAT`, `FIGUR0.DAT`–`FIGUR3.DAT`, `DIALOG.DAT`, `PANELS.DAT`, `CMBMOU.DAT`, `TMENUE.DAT`, `TKANIM.DAT`, `TSTORY.DAT`, `CHOOSE.DAT`, `CREDIT.DAT`, `ADANIM.DAT`, `FDANIM.DAT`, `GMOVER.DAT`, `PMUSIC.DAT`, `PSAMPL.DAT`, `PSMDRV.DAT` | — the sound's three files, `PMUSIC.DAT`, `PSAMPL.DAT` and `PSMDRV.DAT`, are needed to start | 1.0 MB |
 | Captain Zins | `XP00.EXE`, `XP01.EXE`; in `RESOURCE/`: `CZROOM.DAT`, `INTROS.DAT`, `EXTROS.DAT`, `DIALOG.DAT`, `PANEL0.DAT`, `PANEL1.DAT`, `CMBMOU.DAT`, `PLAY00.DAT`, `PLAY01.DAT` | `RESOURCE/PSMP2L.DAT`, `RESOURCE/PSMDRV.DAT` | 1.5 MB |
 | Bi-Fi 2 | `XP00.EXE`, `XP01.EXE`; in `RESOURCE/`: `BFROOM.DAT`, `INTROS.DAT`, `DIALOG.DAT`, `PANELS.DAT`, `CMBMOU.DAT`, `PLAYER.DAT` | `RESOURCE/PSMP2L.DAT`, `RESOURCE/PSMDRV.DAT` | 1.3 MB |
 | Crazy Circus | The installed `CRAZY-CD` folder: `CRAZY.EXE`, `FILES.*`, `DIALOG.*`, `SPEECH.*`, `BITMAPS.RSC`, `CIRCUS.BMS`, `INVENT.BMS`, `MENU.BMS`, `CRAZY1.FNT`–`CRAZY4.FNT`, and `SUB1/`–`SUB8/` | — the music, the sounds and the voices are in the archives beside | 184 MB |
@@ -188,14 +198,17 @@ The MOTION lines of that were established by taking the file away and seeing
 what happened, not by reading the loader; the PARSEC and Crazy Circus lines
 are the files their programs open. Leave out a file from the middle column and
 motionvm stops at start-up and says which one; leave out one from the third
-and it prints `sound is off: …` and plays on in silence. There are three
+and it prints `sound is off: …` and plays on in silence. There are four
 exceptions. Checker 2000's `ENGINE.RSC`: the game opens without it, because
 every text it draws names a font of its own, but the system palette the
 engine's arrow pointer takes its two colors from is in it, and without that
 both colors resolve to index 0 and the arrow is not seen. A PARSEC game's
 `EXTROS.DAT`, which is read only once the game's main loop has ended: without
 it the game plays as it does with it, and the program ends at once where it
-would show what follows the loop. And Crazy Circus's `INVENT.BMS`, `MENU.BMS`
+would show what follows the loop. Das Telekommando kehrt zurück's files past
+its first room: a room keeps a file of its own, and so do the title program's
+screens and the newspaper page at the end, and a missing one ends the program
+where it is asked for. And Crazy Circus's `INVENT.BMS`, `MENU.BMS`
 and `SUB1/`–`SUB8/`, which are read when the inventory or the save menu first
 opens and when the game launches a child program: without them the game
 starts, and stops there.
@@ -292,7 +305,8 @@ started from:
 
 Underneath it, one directory per game: `saves/ds2/`, `saves/checker/`,
 `saves/enviro/`, `saves/jeffjet/`, `saves/hfa/`, `saves/vloomes/`,
-`saves/eddiem/`, `saves/ds1/`, `saves/capzins/`, `saves/bifi2/` and
+`saves/eddiem/`, `saves/ds1/`, `saves/capzins/`, `saves/bifi2/`,
+`saves/telekom2/` and
 `saves/crazy/`. Each game looks for its own at start-up;
 the directory is created then if it is not there and its path is printed,
 so a fresh install needs no setup and a savegame is an ordinary file to copy
@@ -300,11 +314,15 @@ or back up.
 
 **The PARSEC games keep the original's files.** Each has one saved game and
 no slots, and writes them as its own program does — `SAVEGAME.SAV` and the
-settings in `SAVEGAME.CFG`, with the program's layout, magic and check
-values. A saved game of Dunkle Schatten moves between motionvm and the
-original in both directions; Captain Zins's and Bi-Fi 2's files are
-written to their programs' layouts, and have not yet been carried over to
-the original. **Crazy Circus keeps the original's files too**: its ten
+settings in `SAVEGAME.CFG`, or `TK2.SAV` alone in Das Telekommando kehrt
+zurück — with the program's layout, magic and check values. A saved game of
+Dunkle Schatten moves between motionvm and the original in both directions;
+Captain Zins's and Bi-Fi 2's files are written to their programs' layouts, and
+have not yet been carried over to the original. A `TK2.SAV` the original wrote
+loads here; one written here is not made for the original, because the file
+holds memory addresses of the program that wrote it. The original writes it as
+the program is left, motionvm as soon as the game is saved. **Crazy Circus
+keeps the original's files too**: its ten
 slots `CRAZY0.SAV` … `CRAZY9.SAV` and their names in `SAVED.FIL`, laid out
 as its program writes them. A slot the original saved loads in motionvm;
 the other direction has not yet been carried over to the original. What
@@ -387,7 +405,11 @@ recording frame for frame, and its title song a register capture write for
 write. Captain Zins's location logic is held the same way; its title program's
 animation and intro match a recording pixel for pixel, and so do 909 frames of
 its closing parade. Bi-Fi 2's title program, its options and their
-confirmations match a recording pixel for pixel. Crazy Circus is held against
+confirmations match a recording pixel for pixel. Das Telekommando kehrt
+zurück's logic is held routine by routine as well, and its title program, its
+66 dialogues, its options, its saved game and its two ends against what the
+original's programs draw and write when they are run on the same input. Crazy
+Circus is held against
 the original along a chain of its own saves through all five chapters to the
 credits: each stretch starts from the save the original wrote at the end of
 the one before and plays the same input. The saves motionvm writes on the way

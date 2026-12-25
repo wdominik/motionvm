@@ -113,8 +113,13 @@ impl Output {
         if !self.at.is_multiple_of(BLOCK) {
             return;
         }
+        // The interrupt sends the half mixed last (`0x06d8`). That is the
+        // other one but for the earlier build's restart after a stop, whose
+        // first block goes to the first half whichever half plays, and sets
+        // the transfer up on it again (its `0x04b6`).
+        let next = self.mixer.half();
         match self.mixer.irq() {
-            Irq::Next => self.at %= 2 * BLOCK,
+            Irq::Next => self.at = next,
             Irq::Restart => self.at = 0,
             Irq::End => self.playing = false,
         }
@@ -124,7 +129,10 @@ impl Output {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::dma::{DmaDriver, tests::file};
+    use crate::dma::{
+        DmaDriver,
+        tests::{earlier_file, file},
+    };
     use crate::format::Sample;
     use std::sync::Arc;
 
@@ -176,6 +184,31 @@ mod tests {
         assert_eq!(onset(&mut o, 120), None);
         o.with(|m| m.play(&sample(4000), 0));
         assert_eq!(onset(&mut o, 1000), Some(648));
+    }
+
+    /// The earlier build runs again at once after a stop, its next block for
+    /// the first half: a stop and a play while the second half sounds let
+    /// the first sound twice, the second time mixed anew.
+    #[test]
+    fn a_rearmed_mixer_plays_the_first_half_again() {
+        let d = DmaDriver::parse(&earlier_file()).expect("the driver");
+        let mut mixer = Mixer::new(&d, 6);
+        mixer.set_volume(0x100);
+        let mut o = Output::new(mixer, d.time_constant, 62_500);
+        o.with(|m| m.play(&sample(4000), 0));
+        // 40 bytes into the second half; the interrupt is 88 bytes on.
+        onset(&mut o, (128 + 40) * 3);
+        o.with(|m| {
+            m.stop_all();
+            m.play(&sample(4000), 0)
+        });
+        onset(&mut o, 88 * 3);
+        assert_eq!(o.at, 0, "the first half, mixed before the stop");
+        onset(&mut o, 128 * 3);
+        assert_eq!(o.at, 0, "the first half again");
+        onset(&mut o, 128 * 3);
+        assert_eq!(o.at, BLOCK, "and the second after it");
+        assert!(o.playing());
     }
 
     /// `StopAll`: the block playing ends and the one mixed after it is not

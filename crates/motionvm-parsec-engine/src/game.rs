@@ -11,7 +11,9 @@ use motionvm_playable::ExactDuration;
 use std::path::{Path, PathBuf};
 
 use motionvm_parsec_formats::{Title, detect, find_ci};
-use motionvm_playable::{Button, Diagnostic, KeyPress, LocationRequest, PixelAspect, Size};
+use motionvm_playable::{
+    Button, Diagnostic, KeyPress, LocationRequest, PixelAspect, PointerPosition, Size,
+};
 use motionvm_render::{Frame, Framebuffer};
 
 use crate::draw::{DISPLAY_H, DISPLAY_W};
@@ -19,6 +21,8 @@ use crate::music_sink::MusicSink;
 use crate::titles::bifi2::BiFi2;
 use crate::titles::capzins::CaptainZins;
 use crate::titles::ds1::DunkleSchatten;
+use crate::titles::parsec1994::program::Build;
+use crate::titles::telekom2::{self, Telekommando2};
 use crate::titles::{Runtime as Program, Start};
 
 use crate::error::{Error, Result};
@@ -27,11 +31,15 @@ use crate::error::{Error, Result};
 /// it, by the names the title's build reads.
 ///
 /// Established by taking files away and watching what broke, not by reading
-/// the loader. The locations are slots of one file, and the cursor file
-/// carries the font as well as the pointer.
-fn required(title: Title) -> [(&'static str, &'static str); 4] {
-    let names = &build_of(title).names;
-    [
+/// the loader. The locations are slots of one file, or files of their own
+/// for the game of 1993, and the cursor file carries the font as well as the
+/// pointer.
+fn required(title: Title) -> Vec<(&'static str, &'static str)> {
+    let Some(build) = build_of(title) else {
+        return telekom2::REQUIRED.to_vec();
+    };
+    let names = &build.names;
+    vec![
         (names.rooms, "every location, as slots of one FGROUP"),
         (names.panel, "the verb strip under the playfield"),
         (names.pointers, "the font and the pointers"),
@@ -39,11 +47,13 @@ fn required(title: Title) -> [(&'static str, &'static str); 4] {
     ]
 }
 
-fn build_of(title: Title) -> &'static crate::titles::parsec1994::program::Build {
+/// The build of a title of the 1994 generation; `None` for one that is not.
+fn build_of(title: Title) -> Option<&'static Build> {
     match title {
-        Title::DunkleSchatten => &crate::titles::ds1::build::BUILD,
-        Title::CaptainZins => &crate::titles::capzins::build::BUILD,
-        Title::BiFi2 => &crate::titles::bifi2::build::BUILD,
+        Title::DunkleSchatten => Some(&crate::titles::ds1::build::BUILD),
+        Title::CaptainZins => Some(&crate::titles::capzins::build::BUILD),
+        Title::BiFi2 => Some(&crate::titles::bifi2::build::BUILD),
+        Title::Telekommando2 => None,
     }
 }
 
@@ -52,7 +62,9 @@ fn build_of(title: Title) -> &'static crate::titles::parsec1994::program::Build 
 /// be read gives the first, `0` — [`Game::open`] names what is wrong with
 /// it then.
 fn set_digits(dir: &Path, title: Title) -> Vec<u16> {
-    let build = build_of(title);
+    let Some(build) = build_of(title) else {
+        return telekom2::FIGURES.to_vec();
+    };
     crate::exe::Image::open(dir, build.program.0, build.program.1)
         .and_then(|img| crate::titles::parsec1994::profile::Profile::read(&img, &build.library))
         .map_or_else(|_| vec![0], |p| p.figure_set.digits())
@@ -69,7 +81,7 @@ pub fn missing_data(dir: &Path) -> Vec<(&'static str, &'static str)> {
     let Some(title) = detect::identify(dir) else {
         return vec![(
             "a PARSEC game",
-            "XP00.EXE / XP01.EXE and RESOURCE/*.DAT (DSROOM.DAT, CZROOM.DAT or BFROOM.DAT)",
+            "XP00.EXE / XP01.EXE and RESOURCE/*.DAT (DSROOM.DAT, CZROOM.DAT, BFROOM.DAT or ROOM00.DAT)",
         )];
     };
     let res = detect::resource_dir(dir);
@@ -155,6 +167,7 @@ impl Game {
             Title::DunkleSchatten => Box::new(DunkleSchatten::open(dir)?),
             Title::CaptainZins => Box::new(CaptainZins::open(dir)?),
             Title::BiFi2 => Box::new(BiFi2::open(dir)?),
+            Title::Telekommando2 => Box::new(Telekommando2::open(dir)?),
         };
         Ok(Game {
             inner,
@@ -217,6 +230,12 @@ impl crate::Runtime for Game {
         self.inner.seed(seed);
     }
 
+    /// For *Das Telekommando kehrt zurück*, whose fifteenth room has a
+    /// clock on its wall.
+    fn time_of_day(&mut self, nanos: u64) {
+        self.inner.time_of_day(nanos);
+    }
+
     /// Begins play, once, after [`crate::Runtime::set_saves`], where the
     /// game begins it: for *Dunkle Schatten* in its title program `XP00`,
     /// whose menu decides between a new game and the saved one — unless
@@ -253,12 +272,22 @@ impl crate::Runtime for Game {
         self.inner.mouse_move(x, y);
     }
 
+    fn take_pointer_request(&mut self) -> Option<PointerPosition> {
+        let (x, y) = self.inner.take_pointer_jump()?;
+        Some(PointerPosition { x, y })
+    }
+
     /// A mouse button going down or up, latched for the next step (see
     /// `mouse`): a press lands there, at the pointer as it stands then, and
     /// a release only lets the next press be one. What the game does with
     /// the right button is its own.
+    ///
+    /// A title that keeps the mouse driver's side itself takes every
+    /// transition as it comes.
     fn button(&mut self, which: Button, down: bool) {
-        self.buttons.button(which, down);
+        if !self.inner.mouse_button(which, down) {
+            self.buttons.button(which, down);
+        }
     }
 
     /// A key press, into the active program's private ring at the IRQ
@@ -266,7 +295,8 @@ impl crate::Runtime for Game {
     /// unless the program's keyboard hook takes the key first: then it
     /// never reaches the buffer, and its two button keys are buttons.
     fn key_down(&mut self, press: &KeyPress) {
-        if !self.hooked(press, true)
+        if !self.inner.key_stroke(press, true)
+            && !self.hooked(press, true)
             && let Some(code) = crate::keys::code(press)
         {
             self.inner.key(code);
@@ -275,7 +305,9 @@ impl crate::Runtime for Game {
 
     /// A key coming up, which only the program's keyboard hook reads.
     fn key_up(&mut self, press: &KeyPress) {
-        self.hooked(press, false);
+        if !self.inner.key_stroke(press, false) {
+            self.hooked(press, false);
+        }
     }
 
     /// The frame to show, pointer and all: the 320×200 picture composed

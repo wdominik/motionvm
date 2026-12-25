@@ -23,7 +23,7 @@ use motionvm_parsec_engine::{Game, Runtime, Title};
 use motionvm_parsec_formats::detect;
 use motionvm_playable::{
     Button, Diagnostic, Family, Frame, GameCard, KeyPress, LocationRequest, PcmClock, PcmSink,
-    PixelAspect, Playable, Result, Size,
+    PixelAspect, Playable, PointerPosition, Result, Size,
 };
 
 /// The family, as a window's roster lists it.
@@ -120,7 +120,7 @@ impl Playable for Front {
         match (|| {
             let driver = self.game.music_driver()?;
             let dac = self.game.dac_driver()?;
-            music::open_music(&driver, dac, config.audio.render_rate.get())
+            music::open_music(&driver, dac, config.audio.render_rate.get(), config.audible)
         })() {
             Ok((renderer, sink)) => {
                 self.audio = Some(renderer);
@@ -128,6 +128,8 @@ impl Playable for Front {
             }
             Err(e) => self.audio_error = Some(e.to_string()),
         }
+        self.game
+            .time_of_day(config.local_time.nanos_since_midnight());
         Ok(self.game.start()?)
     }
 
@@ -151,6 +153,10 @@ impl Playable for Front {
 
     fn pointer(&mut self, x: i32, y: i32) {
         self.game.pointer(x, y);
+    }
+
+    fn take_pointer_request(&mut self) -> Option<PointerPosition> {
+        self.game.take_pointer_request()
     }
 
     fn button(&mut self, which: Button, down: bool) {
@@ -230,8 +236,87 @@ mod tests {
             [
                 "Dunkle Schatten",
                 "Captain Zins",
-                "Bi-Fi 2 - Action in Hollywood"
+                "Bi-Fi 2 - Action in Hollywood",
+                "Das Telekommando kehrt zurück"
             ]
+        );
+    }
+
+    /// A game that does nothing but note the time of day it is told.
+    struct Clocked(std::sync::Arc<std::sync::Mutex<Option<u64>>>);
+
+    impl Runtime for Clocked {
+        fn name(&self) -> &'static str {
+            "a clock"
+        }
+        fn display_size(&self) -> Size {
+            unreachable!("no picture is asked for")
+        }
+        fn pixel_aspect(&self) -> PixelAspect {
+            unreachable!("no picture is asked for")
+        }
+        fn seed(&mut self, _: u64) {}
+        fn time_of_day(&mut self, nanos: u64) {
+            *self.0.lock().unwrap() = Some(nanos);
+        }
+        fn start(&mut self) -> motionvm_parsec_engine::Result<()> {
+            assert!(self.0.lock().unwrap().is_some(), "told before the start");
+            Ok(())
+        }
+        fn step(&mut self) -> motionvm_parsec_engine::Result<()> {
+            Ok(())
+        }
+        fn pointer(&mut self, _: i32, _: i32) {}
+        fn take_pointer_request(&mut self) -> Option<PointerPosition> {
+            None
+        }
+        fn button(&mut self, _: Button, _: bool) {}
+        fn key_down(&mut self, _: &KeyPress) {}
+        fn frame(&mut self) -> Frame<'_> {
+            unreachable!("no picture is asked for")
+        }
+        fn frame_duration(&self) -> Option<motionvm_playable::ExactDuration> {
+            None
+        }
+        fn set_music(&mut self, _: Box<dyn motionvm_parsec_engine::MusicSink>) {}
+        fn music_driver(&self) -> motionvm_parsec_engine::Result<Vec<u8>> {
+            Ok(Vec::new())
+        }
+        fn dac_driver(&self) -> motionvm_parsec_engine::Result<Option<Vec<u8>>> {
+            Ok(None)
+        }
+        fn set_saves(&mut self, _: &Path) -> motionvm_parsec_engine::Result<()> {
+            Ok(())
+        }
+        fn saves(&self) -> Option<&Path> {
+            None
+        }
+        fn diagnostics(&self) -> Vec<Diagnostic> {
+            Vec::new()
+        }
+        fn finished(&self) -> bool {
+            false
+        }
+        fn request_location(&mut self, _: LocationRequest) -> motionvm_parsec_engine::Result<()> {
+            Ok(())
+        }
+        fn start_location(&self) -> Option<i32> {
+            None
+        }
+    }
+
+    /// The local time a run starts at reaches the game, ahead of its start.
+    #[test]
+    fn the_time_of_day_is_handed_on() {
+        let told = std::sync::Arc::default();
+        let mut front = playable(Box::new(Clocked(std::sync::Arc::clone(&told))));
+        let mut config = motionvm_playable::StartConfig::default();
+        config.local_time =
+            motionvm_playable::LocalDateTime::from_ymd_hms_nano(1993, 6, 1, 9, 7, 0, 0).unwrap();
+        front.start(&config, &mut ()).unwrap();
+        assert_eq!(
+            *told.lock().unwrap(),
+            Some((9 * 60 + 7) * 60 * 1_000_000_000)
         );
     }
 
@@ -257,6 +342,14 @@ mod tests {
         let found = PARSEC.detect(&dir).expect("claimed");
         assert_eq!(found.short, "Bi-Fi 2");
         assert_eq!(found.needs, "RESOURCE/BFROOM.DAT beside XP01.EXE");
+    }
+
+    #[test]
+    fn the_fourth_title_s_room_files_are_claimed() {
+        let dir = holding("telekom2", &["ROOM00.DAT"]);
+        let found = PARSEC.detect(&dir).expect("claimed");
+        assert_eq!(found.name, "Das Telekommando kehrt zurück");
+        assert_eq!(found.needs, "RESOURCE/ROOM00.DAT beside XP01.EXE");
     }
 
     #[test]
@@ -311,6 +404,57 @@ mod tests {
         assert_eq!(game.start_location(), Some(1));
         game.step(&mut ()).expect("a step");
         assert!(!game.finished());
+        let size = game.display_size();
+        let shown = game.frame();
+        assert_eq!(
+            (shown.pixels.width, shown.pixels.height),
+            (size.width, size.height)
+        );
+    }
+
+    /// The same for *Das Telekommando kehrt zurück*: it is sent out of its
+    /// title program to its second location, whose receptionist asks at
+    /// once. The game moves the pointer to the answer a key chooses, and
+    /// the window's is asked to follow.
+    #[test]
+    fn the_fourth_title_plays_through_the_contract() {
+        let Some(dir) = motionvm_parsec_testutil::gamedata_telekom2() else {
+            eprintln!("skipping: no Das Telekommando kehrt zurück gamedata directory");
+            return;
+        };
+        let mut game = PARSEC.open(&dir).expect("open");
+        game.start(&motionvm_playable::StartConfig::default(), &mut ())
+            .expect("start");
+        game.request_location(LocationRequest::at(13))
+            .expect("the foyer");
+        assert_eq!(game.start_location(), Some(13));
+        for _ in 0..900 {
+            game.step(&mut ()).expect("a step");
+        }
+        assert!(!game.finished());
+        assert_eq!(game.take_pointer_request(), None);
+        let press = KeyPress {
+            key: motionvm_playable::Key::Tab,
+            text: None,
+            shift: false,
+            ctrl: false,
+            alt: false,
+        };
+        game.key_down(&press);
+        game.key_up(&press);
+        for _ in 0..12 {
+            game.step(&mut ()).expect("a step");
+        }
+        assert!(game.take_pointer_request().is_some(), "no answer is chosen");
+        // A click as the window sends it: the press and the release.
+        game.pointer(160, 60);
+        game.button(Button::Left, true);
+        game.step(&mut ()).expect("a step");
+        game.button(Button::Left, false);
+        for _ in 0..12 {
+            game.step(&mut ()).expect("a step");
+        }
+        assert_eq!(game.diagnostics(), []);
         let size = game.display_size();
         let shown = game.frame();
         assert_eq!(

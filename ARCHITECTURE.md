@@ -2,7 +2,8 @@
 
 motionvm virtualizes game engines. It ships three engine *families* today —
 MOTION, in a 16-bit and a 32-bit generation, the 16-bit one in five distinct
-builds and the 32-bit one in two; PARSEC, in one generation, `parsec1994`;
+builds and the 32-bit one in two; PARSEC, in two generations, `parsec1994` and
+the older `parsec1993`;
 and adgames, ad games' 32-bit program for Crazy Circus — with the games on
 top of each, and holds each family apart from the window that plays it, and
 from the other families, the same way it holds the generations apart from
@@ -97,7 +98,7 @@ The PARSEC family:
 | Crate | Role | Depends on |
 |---|---|---|
 | `motionvm-parsec-formats` | Readers for the shipped resource formats and the packed program images; std-only, zero dependencies | — |
-| `motionvm-parsec-engine` | The runtime: the game's program — its location handlers and puzzle logic over the library they are linked against, the `parsec1994` generation — drawing, text, the game loop | `formats`, `render`, `playable` |
+| `motionvm-parsec-engine` | The runtime: the game's program — its location handlers and puzzle logic over the library they are linked against, the generations `parsec1994` and `parsec1993` — drawing, text, the game loop | `formats`, `render`, `playable` |
 | `motionvm-parsec` | The family's front door: the engine and its music, paired behind the contract | `playable`, `engine`, `formats`, `psm` |
 | `motionvm-parsec-tools` | The CLI that reads and extracts the shipped formats | `formats`, `render`, `psm` |
 | `motionvm-parsec-testutil` | Test-data location and the reference digests, shared by every suite; not published | — |
@@ -192,7 +193,9 @@ passes and hands the finished frames to a `PcmSink`; the window queues them
 for the device and nothing more, so a game decides the same things with a
 device, without one, and in a headless run. What else a run is fixed by
 arrives once, in `StartConfig`: the civil time its clock starts at, the
-render rate, and the values of the launch switches the opened game declares,
+render rate, which parts of the sound are heard (`--no-music`,
+`--no-effects`), and the values of the launch switches the opened game
+declares,
 which become the window's `--flags` without the window naming a family.
 [Writing an engine family](docs/writing-a-family.md) is the contract read
 from a family's side, call by call.
@@ -307,9 +310,20 @@ trait, `Api`, and through nothing else, which is what lets the location
 logic run against a recording stand-in and be held, case by case, against
 the original routines traced on the same inputs. The program's tables and
 texts are read out of the unpacked image when the game opens, never
-transcribed. The boundary test holds the layout: the game's directory
-under `titles/` is named for its slug, and the only other directory there
-is the generation's.
+transcribed.
+
+*Das Telekommando kehrt zurück* is linked against an older library, and that
+is a generation of its own, `parsec1993`, built the same way: the game in
+`titles/telekom2/`, its library's runtime in `titles/parsec1993/`, and
+between them that generation's own `Api`. Its logic keeps its state where the
+program keeps it, so the runtime holds the program's data segment and the
+rest of its image as bytes the logic addresses; still nothing of the image is
+executed. The two generations share no routine, only the PC around them
+(`titles/pc.rs`) and the form of a trace case.
+
+The boundary test holds the layout: a game's directory under `titles/` is
+named for its slug, and the only other directories there are the
+generations'.
 
 adgames has one program and one game, and no axis to tell apart yet: the
 engine crate *is* Crazy Circus's program. It is laid out the way the program

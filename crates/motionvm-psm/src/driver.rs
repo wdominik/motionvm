@@ -31,6 +31,9 @@ pub struct Driver {
     /// The note table (`0x6d6`): 96 words of `block << 10 | fnum`, twelve
     /// F-numbers repeated over eight octaves.
     pub notes: [u16; 96],
+    /// Whether the file is the build whose trailer is at `0x1166`, which
+    /// tells a digital driver a song's level in its own way.
+    pub(crate) early_levels: bool,
 }
 
 impl Driver {
@@ -39,19 +42,21 @@ impl Driver {
     /// tag, version 1.00, the entry and import counts, and the `NS` trailer
     /// at the offset the header names.
     ///
-    /// Two builds are read: a 4480-byte one with fifteen entries and its
-    /// trailer at `0x1165`, and a 3915-byte one with fourteen and its trailer
-    /// at `0xf49`, whose four tables sit `0xd0` earlier and whose contents
+    /// Three builds are read. Two have 4480 bytes and fifteen entries, with
+    /// the trailer at `0x1165` or `0x1166`; their tables are the same bytes
+    /// at the same offsets, and their code differs in what the callbacks are
+    /// told of the level. The third has 3915 bytes and fourteen entries, its
+    /// trailer at `0xf49`; its four tables sit `0xd0` earlier, and their contents
     /// are byte-for-byte the same — the defaults, both operator-offset tables
     /// and all 96 notes compare equal between the two files. So the build
     /// decides where to read, not what the tables mean.
     ///
     /// The build is told by both words the file says of itself, the entry
     /// count and the trailer's offset, because the count alone does not
-    /// tell it: further 4480-byte builds with fifteen entries carry the same
-    /// tables at the same offsets around code that differs, and what that
-    /// code does is unread. Such a build is refused rather than played as
-    /// the one that is read.
+    /// tell it: a further 4480-byte build with fifteen entries, its trailer
+    /// at `0x1168`, carries the same tables at the same offsets around code
+    /// that differs, and what that code does is unread. Such a build is
+    /// refused rather than played as one that is read.
     pub fn parse(file: &[u8]) -> Result<Self> {
         let word = |at: usize| {
             file.get(at..at + 2)
@@ -61,11 +66,11 @@ impl Driver {
         let (entries, trailer) = (word(6), word(0x0a));
         // Where the defaults begin; everything else follows it.
         let base = match (entries, trailer) {
-            (15, 0x1165) => 0x5c4,
+            (15, 0x1165 | 0x1166) => 0x5c4,
             (14, 0x0f49) => 0x4f4,
             (14 | 15, _) => {
                 return Err(Error::Psm(
-                    "a build of the MUS driver that is not read: its trailer is at neither 0x1165 nor 0xf49",
+                    "a build of the MUS driver that is not read: its trailer is at none of 0x1165, 0x1166 and 0xf49",
                 ));
             }
             _ => return Err(Error::Psm("not a MUS driver with 14 or 15 entries")),
@@ -103,6 +108,7 @@ impl Driver {
             mod_ops,
             car_ops,
             notes,
+            early_levels: trailer == 0x1166,
         })
     }
 }
@@ -124,8 +130,17 @@ mod tests {
     }
 
     #[test]
-    fn both_builds_that_are_read_parse() {
-        assert!(Driver::parse(&driver(4480, 15, 0x1165)).is_ok());
+    fn the_builds_that_are_read_parse() {
+        assert!(
+            !Driver::parse(&driver(4480, 15, 0x1165))
+                .unwrap()
+                .early_levels
+        );
+        assert!(
+            Driver::parse(&driver(4480, 15, 0x1166))
+                .unwrap()
+                .early_levels
+        );
         assert!(Driver::parse(&driver(3915, 14, 0x0f49)).is_ok());
     }
 
@@ -133,9 +148,7 @@ mod tests {
     /// tables would read, and the code around them is not the code read.
     #[test]
     fn a_build_that_is_not_read_is_refused() {
-        for trailer in [0x1166, 0x1168] {
-            let e = Driver::parse(&driver(4480, 15, trailer)).unwrap_err();
-            assert!(e.to_string().contains("not read"), "{e}");
-        }
+        let e = Driver::parse(&driver(4480, 15, 0x1168)).unwrap_err();
+        assert!(e.to_string().contains("not read"), "{e}");
     }
 }

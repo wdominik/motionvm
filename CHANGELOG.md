@@ -6,6 +6,36 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-25
+
+**Das Telekommando kehrt zurück plays, the oldest of the PARSEC titles, and
+music and effects can be turned off apart.** Savegames load as before: no
+layout changed.
+
+### Added
+
+- **Das Telekommando kehrt zurück plays, the fourth PARSEC title and the
+  oldest.** Telekom's adventure of 1993 runs from its title program through
+  its rooms, dialogues, inventory and options to its end, with music and
+  sound effects and without the original's sound setup. It loads the
+  original's `TK2.SAV` and writes its own as soon as the game is saved; one
+  written here is not made for the original. The logic of its rooms is held
+  to the original's routines; no run from the first room to the end is part
+  of the checks yet. `just run telekom2` plays it from a checkout, and
+  `motionvm-parsec-tools` reads its files.
+- **`--no-music` and `--no-effects` turn off one half of the sound.** The
+  first plays a game without its music, the second without its sound
+  effects and voices; the game itself runs the same either way.
+  `--no-sound` still turns off both and opens no audio device.
+
+### Fixed
+
+- **Songs loop where the original's Ad Lib driver loops them.** A song
+  could come round one row too early, and one whose first channel to end
+  still holds its note now starts over at that point. It can be heard in
+  the games with PSM music: the three PARSEC games of 1994 and the five
+  16-bit MOTION games.
+
 ## [0.18.1] - 2026-12-13
 
 ### Added
@@ -2193,7 +2223,8 @@ behaves as the engine did. See `docs/verification.md`.
   passed. CI runs formatting, lints, tests and documentation on Linux, macOS
   and Windows.
 
-[Unreleased]: https://github.com/wdominik/motionvm/compare/v0.18.1...HEAD
+[Unreleased]: https://github.com/wdominik/motionvm/compare/v0.19.0...HEAD
+[0.19.0]: https://github.com/wdominik/motionvm/releases/tag/v0.19.0
 [0.18.1]: https://github.com/wdominik/motionvm/releases/tag/v0.18.1
 [0.18.0]: https://github.com/wdominik/motionvm/releases/tag/v0.18.0
 [0.17.1]: https://github.com/wdominik/motionvm/releases/tag/v0.17.1

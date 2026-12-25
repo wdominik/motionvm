@@ -4,12 +4,19 @@
 
 use motionvm_adgames::Front;
 use motionvm_adgames_engine::input::Action;
-use motionvm_playable::{AudioConfig, Button, Key, KeyPress, PcmSink, Playable, StartConfig};
+use motionvm_playable::{
+    Audible, AudioConfig, Button, Key, KeyPress, PcmSink, Playable, StartConfig,
+};
 use std::num::NonZeroU32;
 
 /// The game opened straight into a room, past the intro and the question
 /// from the manual, rendering its sound in steps of at most `quantum` frames.
 fn front(quantum: u32) -> Option<Front> {
+    front_heard(quantum, Audible::default())
+}
+
+/// The same with only `audible` of its sound to be heard.
+fn front_heard(quantum: u32, audible: Audible) -> Option<Front> {
     let dir = motionvm_adgames_testutil::game_data()?;
     let data = motionvm_adgames_engine::data::GameData::load(&dir).unwrap();
     let mixer = std::sync::Arc::new(std::sync::Mutex::new(
@@ -26,6 +33,7 @@ fn front(quantum: u32) -> Option<Front> {
         render_rate: NonZeroU32::new(22_050).unwrap(),
         quantum_frames: NonZeroU32::new(quantum).unwrap(),
     };
+    config.audible = audible;
     front.start(&config, &mut ()).unwrap();
     Some(front)
 }
@@ -133,6 +141,36 @@ fn the_steps_the_sound_comes_in_change_nothing_the_game_does() {
         whole.iter().any(|tick| tick.3.iter().any(|&s| s != [0, 0])),
         "the comparison covers sound"
     );
+}
+
+/// What is heard is not what the game does: it waits for a voice that is
+/// turned off as long as for one that sounds.
+#[test]
+fn what_is_heard_changes_nothing_the_game_does() {
+    let run = |music, effects| {
+        let mut front = front_heard(u32::MAX, Audible { music, effects })?;
+        let mut pcm = Recorded::default();
+        let mut states = Vec::new();
+        for n in 0..300 {
+            if n == 50 {
+                front.pointer(200, 120);
+                front.button(Button::Left, true);
+                front.button(Button::Left, false);
+            }
+            next_capture(&mut front, &mut pcm);
+            states.push(format!("{:?}", front.game().inspect()));
+        }
+        Some((states, pcm.0))
+    };
+    let Some(all) = run(true, true) else { return };
+    for (music, effects) in [(false, true), (true, false), (false, false)] {
+        let part = run(music, effects).unwrap();
+        assert!(all.0 == part.0, "music {music}, effects {effects}");
+        assert_eq!(all.1.len(), part.1.len());
+        let silent = part.1.iter().all(|&s| s == [0, 0]);
+        assert!(silent || music || effects, "nothing is heard");
+    }
+    assert!(all.1.iter().any(|&s| s != [0, 0]), "the run has sound");
 }
 
 #[test]

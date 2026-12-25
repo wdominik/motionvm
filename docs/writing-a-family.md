@@ -267,6 +267,11 @@ when nobody listens — a window without a device, a headless run handing
 `&mut ()` — because a game whose sound decides anything, a line of dialogue
 that has to finish before the next, must decide it the same way either way.
 
+`StartConfig::audible` says whether the music and whether the effects are
+heard, speech counting as an effect and a song's digital voices as music.
+Turn a part off where it is rendered, never where the game asks for it: the
+game must do the same, and wait as long, whatever is heard.
+
 The sound a step renders is the sound of the wait it used up: render that
 interval first, then do what the game does at its end. A wait seldom comes
 out at a whole number of samples, so carry the fraction to the next one,

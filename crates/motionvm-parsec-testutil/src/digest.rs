@@ -16,6 +16,9 @@
 //! the run of this engine's logic on the same inputs has to make the same
 //! one.
 //!
+//! And so are pictures: a frame with its palette is drawn from the game's
+//! own artwork, and a digest of it is not.
+//!
 //! What it does not buy: a digest says *the same* or *not the same*, never
 //! *what* moved. The suites keep their own assertions about what a stream
 //! must contain, because those say what is right rather than only what is

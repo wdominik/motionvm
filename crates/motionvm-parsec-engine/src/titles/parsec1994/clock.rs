@@ -40,13 +40,11 @@
 //! borrow when a countdown lands on zero.
 
 use crate::num;
+use crate::titles::pc::{BIOS_TICKS_PER_DAY, PIT_HZ, RETRACE_DEN};
 
-/// Cycles of the PIT per second.
-const PIT_HZ: u64 = 1_193_182;
 /// The common time base of game and title: PIT cycles counted in dot
 /// clocks, so a timer tick and a retrace both fall on whole units.
-const TICK_BASE: std::num::NonZeroU64 =
-    std::num::NonZeroU64::new(PIT_HZ * super::RETRACE_DEN).unwrap();
+const TICK_BASE: std::num::NonZeroU64 = std::num::NonZeroU64::new(PIT_HZ * RETRACE_DEN).unwrap();
 /// The three periods, in PIT cycles (`0x19F66`, `0x19F7F`, `0x19FA2`).
 const MS_PERIOD: u32 = 0x4A9;
 pub(crate) const TICK_PERIOD: u32 = 0x26D6;
@@ -91,10 +89,7 @@ impl Clock {
     /// both operands preserves `26D6h/PIT_HZ` while keeping the denominator
     /// fixed when a title or ending uses the VGA retrace clock.
     pub(crate) fn tick_duration() -> motionvm_playable::ExactDuration {
-        motionvm_playable::ExactDuration::new(
-            u64::from(TICK_PERIOD) * super::RETRACE_DEN,
-            TICK_BASE,
-        )
+        motionvm_playable::ExactDuration::new(u64::from(TICK_PERIOD) * RETRACE_DEN, TICK_BASE)
     }
 
     /// How many nanoseconds a tick lasts, for the frame clock: `26D6h`
@@ -160,10 +155,6 @@ impl Clock {
         self.hundredths[3] = v;
     }
 }
-
-/// Ticks in a day: the BIOS's own INT 8 clears the count at `1800B0h`
-/// and flags midnight, so `0:046Ch` runs from 0 to `1800AFh`.
-pub(crate) const BIOS_TICKS_PER_DAY: u32 = 0x1800B0;
 
 /// The BIOS tick, `0:046Ch`, as the library's interrupt keeps it going.
 ///
@@ -256,16 +247,10 @@ mod tests {
     fn game_and_retrace_periods_preserve_operands_and_projection() {
         let tick = Clock::tick_duration();
         let retrace = super::super::title::frame_duration();
-        assert_eq!(
-            tick.units(),
-            u64::from(TICK_PERIOD) * super::super::RETRACE_DEN
-        );
-        assert_eq!(retrace.units(), super::super::RETRACE_NUM);
+        assert_eq!(tick.units(), u64::from(TICK_PERIOD) * RETRACE_DEN);
+        assert_eq!(retrace.units(), crate::titles::pc::RETRACE_NUM);
         assert_eq!(tick.units_per_second(), retrace.units_per_second());
-        assert_eq!(
-            tick.units_per_second().get(),
-            PIT_HZ * super::super::RETRACE_DEN
-        );
+        assert_eq!(tick.units_per_second().get(), PIT_HZ * RETRACE_DEN);
         assert_eq!(tick.truncated().as_nanos(), 8_332_341);
         assert_eq!(retrace.truncated().as_nanos(), 14_268_123);
         assert_eq!(

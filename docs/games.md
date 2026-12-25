@@ -76,7 +76,7 @@ first-generation titles are from 1993, the second from 1994.
 | Game | Year | Build | Status | Playable | Compared |
 |---|---|---|---|---|---|
 | *Backstage* | 1993 | `XP00.EXE` alone, first generation | Not started | — | — |
-| *Das Telekommando kehrt zurück* | 1993 | `XP00.EXE` and `XP01.EXE`, first generation | Not started | — | — |
+| [*Das Telekommando kehrt zurück*](parsec/games/telekom2/README.md) | 1993 | `XP00.EXE` and `XP01.EXE`, first generation | Integrated | Playable | Its rooms' logic, routine by routine; its title program, its first room, its 66 dialogues and its two ends, picture for picture; the original's saved game, read and written back |
 | [*Bi-Fi 2 - Action in Hollywood*](parsec/games/bifi2/README.md) | 1994 | `XP00.EXE` and `XP01.EXE`, second generation | Integrated | To its end | Its title program, first rooms and ending against recordings, the ending as far as its panel and keys |
 | [*Captain Zins*](parsec/games/capzins/README.md) | 1994 | `XP00.EXE` and `XP01.EXE`, second generation | Integrated | To its end | Its location logic, routine by routine; its title program and first scenes against recordings |
 | [*Dunkle Schatten*](parsec/games/ds1/README.md) | 1994 | `XP00.EXE` and `XP01.EXE`, second generation | Integrated | Playable | Its location logic, routine by routine; pictures of the maze, the forest and the kitchen; the title program's song, write for write; the original's saved game, read and written back |
@@ -84,6 +84,8 @@ first-generation titles are from 1993, the second from 1994.
 - *Das Telekommando kehrt zurück*, for Deutsche Telekom, is the oldest
   adventure on the library. Each of its rooms is a file of its own, where
   the 1994 titles keep all rooms in one.
+  Every one of them is entered and drawn as part of the checks; the way from
+  the first to the end has not been played through in one run yet.
 - *Backstage* is one program over thirteen levels, a climbing game rather
   than a room adventure. Its files do not name a client.
 - Captain Zins and Bi-Fi 2 are each played from their first scene to

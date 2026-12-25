@@ -43,7 +43,7 @@ pub mod rdv;
 pub mod rib;
 
 pub use ani::Animations;
-pub use detect::{Title, identify, resource_dir};
+pub use detect::{Title, identify, resource_dir, room_files_1993};
 pub use dialogue::{Bank, Dialogue};
 pub use error::{Error, Result};
 pub use exe::Unpacked;

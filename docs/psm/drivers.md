@@ -2,7 +2,7 @@
 
 # The PSM 2 drivers
 
-*The PSM 2 component — `MUSADL.DRV`, the Ad Lib driver, in the 4480-byte and the 3915-byte build that are read, the sample path of the four `DMA*.DRV` digital drivers, and the mixer of `DMABLAST.DRV` with a song's digital voices, read out of the driver files themselves. File offsets are each driver's own; `MUSADL.DRV`'s are also its code-segment offsets, because its installer normalizes the loaded image to a paragraph boundary. How a host installs a driver and which entries it calls when is the hosting family's to document.*
+*The PSM 2 component — `MUSADL.DRV`, the Ad Lib driver, in the two 4480-byte builds and the 3915-byte one that are read, the sample path of the four `DMA*.DRV` digital drivers, and the mixer of `DMABLAST.DRV`, in two builds, with a song's digital voices, read out of the driver files themselves. File offsets are each driver's own; `MUSADL.DRV`'s are also its code-segment offsets, because its installer normalizes the loaded image to a paragraph boundary. How a host installs a driver and which entries it calls when is the hosting family's to document.*
 
 ## `MUSADL.DRV`
 
@@ -13,7 +13,7 @@ version 0x0100, fifteen entry offsets at +0x18, seven service-pointer cells
 the installer fills at +0x36, and an `NS` trailer at the offset +0x0a
 names.
 
-**Two builds.** Besides the 4480-byte file with fifteen entries there is a
+**Builds.** Besides the 4480-byte file with fifteen entries there is a
 3915-byte build with **fourteen**, and its four data tables sit `0xd0`
 earlier — `0x4f4`, `0x5f4`, `0x5fd` and `0x606` against `0x5c4`, `0x6c4`,
 `0x6cd` and `0x6d6`. The tables themselves are byte-identical between the
@@ -22,15 +22,26 @@ answer rather than a loud one: 256 plausible defaults and a full note table
 come back either way, and nothing sounds wrong until a note comes out flat.
 The entry count says where to read, beside the offset of the `NS`
 trailer: `0x1165` in the 4480-byte build, `0xf49` in the 3915-byte one.
+Offsets below are the 4480-byte build's with its trailer at `0x1165`.
 
-**Builds that are not read.** Further 4480-byte builds with fifteen
-entries exist, their trailers at `0x1166` and `0x1168`. Their four tables
-are the same bytes at the same offsets; their code is not — the first
-three entry offsets stand later by the same one or three bytes as the
-trailer, and the code differs in places on both sides of the tables. What
-any of it does is unread. The entry count
-alone would read their tables right and play them with the read build's
-code, so the rebuild tells a build by both words and refuses the others.
+**The build with its trailer at `0x1166`** is a 4480-byte one too, with the
+same four tables at the same offsets; *Das Telekommando kehrt zurück* ships
+it. It sends the chip what the other sends, tick for tick. What differs is
+what it tells a digital driver through [the callback
+cell](#musadldrv) of a song's level:
+
+- every start says `0x100`, full, whatever the level word holds (`0xdab`) —
+  a song that fades in too, and one that loops while it is faded;
+- the levels between a fade's ends are said only while channel 0 has events
+  left. The pass over the channels ends either at a dead channel 0, past
+  the call (`0xc16`), or behind a live one, at it. The two ends, full and
+  silence, are always said.
+
+**A build that is not read.** A further 4480-byte build with fifteen
+entries has its trailer at `0x1168`. Its four tables are the same bytes at
+the same offsets; its code is not, and what that does is unread. The entry
+count alone would read its tables right and play them with another build's
+code, so the rebuild tells a build by both words and refuses this one.
 
 **Install.** Entry 0 flushes the install state to the chip: one default
 per register (`0x5c4`), `0xFF` marking the untouched ones, written in
@@ -70,11 +81,18 @@ past `0x8000` ticks, takes the smallest step there is, `±1` (`0x3c1`,
 `0x444`). Any other count gives the step `±0x10000 / ticks`.
 
 **The tick** (`0xa71`), on the host timer at the period: every `speed`th
-tick is a row. Channels run 8 down to 0, each draining its due events; a
-channel that dies under them no longer counts. When no channel is live, or
-the sixteen-bit row counter wraps, the song is over — passes exhausted
-stops it, otherwise the streams re-prime and the fresh row 0 plays **in
-the same tick** (`0xb63`): the loop is gapless.
+tick is a row. Channels run 8 down to 0, and each whose next row has come
+gives one event (`0xacf`–`0xaf9`). The song is over when a row finds no
+channel with events left, or when the sixteen-bit row counter wraps. A
+channel still counts for the row its stream ends in, because it is counted
+before the stream is read (`0xad3`): the row after a song's last event is
+its own, and the end comes with the one behind it. The exception is a
+channel that ends with its key down. Taking the key off leaves the carry of
+the register write's comparison with the shadow (`0x7e5`), which the row
+loop reads as the end of the whole song (`0xb24`): the channels below are
+not looked at any more, and the end comes in that same tick. At the end,
+passes exhausted stops the song; otherwise the streams re-prime and the
+fresh row 0 plays **in the same tick** (`0xb63`): the loop is gapless.
 
 **Volume.** After every row (`0xc5e`), each live channel's carrier level
 register is set from its loudness and its channel master (0x100 = full,
@@ -162,8 +180,10 @@ uses.
 ## The mixer of `DMABLAST.DRV`
 
 The mixer is the play entry's other branch, and it is rebuilt from
-`DMABLAST.DRV`, the 9840-byte build every install measured ships; the
-other three drivers' mixers sit at other offsets and are not read. What
+`DMABLAST.DRV` in its 9840-byte build, the trailer at `0x2656`, whose
+offsets these are, and in [the 9632-byte one before
+it](#the-earlier-build-of-the-mixer); the other three drivers' mixers sit at
+other offsets and are not read. What
 it needs from the file is read out of it: the time constant `[4A0h]`
 (`0xd0`), the mixer's period `[49Eh]:[49Ch]` (`0x0039:0x4120`, 48 µs at
 1.1928 PIT cycles each, what `0x0530` works out for `0xd0`), the default
@@ -255,6 +275,38 @@ never produces. Read, it counts blocks with an overflow in a row and lowers
 the time constant by one after thirty-two, then after every sixteen more
 (`0x1b41`–`0x1b51`, `0x0530`), down to `0x90`, where `0x1b58` instead
 searches the switched-off channels for the lowest priority.
+
+## The earlier build of the mixer
+
+The 9632-byte build has its trailer at `0x258a`; *Das Telekommando kehrt
+zurück* ships it. Its mixer's cells and the volume curve sit `0xc0` lower
+(`0x10c0`, `0x17c8`, `0x2152`), and the values in them are the same. Four
+things are its own; the offsets here are too.
+
+- **The count is one higher.** A sample's length is loaded as the header's
+  plus one (`0x200b`, `0x2423`, and at a repeat `0x19ac`, `0x19cd`). The
+  held path takes one off before it fetches (`0x1920`), so the last byte is
+  held until the step after it falls due, where the later build ends with
+  its first output, and a repeat begins at that step, inside the block
+  (`0x19dc`): no word past the accumulator, and short samples repeat like
+  long ones. The fast path still counts after the output (`0x196f`), so
+  with the extra count it can fetch the byte behind the sample. What lies
+  there is the host's memory; the rebuild has the mid-point.
+- **The last block mixes nothing.** With no channel playing and no stream
+  running, both halves stay as they are (`0x187b`).
+- **`StopAll` clears nothing.** The mixer is marked stopped and its
+  channels keep what they had (`0x2036` clears them only where the direct
+  path plays), so a play after it lets them go on.
+- **A start behind a stop does not wait.** Where the interrupt has not yet
+  seen the stop, the mixer runs again from the call (`0x1adb`–`0x1af3`) and
+  mixes nothing itself; its next block goes to the first half, and the
+  transfer is set up on that half again (`0x04b6`). With the second half
+  playing, the first is heard twice: as it was mixed before the stop, then
+  anew.
+
+A song's voices go with the same calls. Binding a song ends the stream
+(`0x2550`), and letting the voices go leaves the stream alone where there
+are none (`0x2391`).
 
 ## A song's digital voices
 

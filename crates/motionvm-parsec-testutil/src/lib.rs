@@ -17,6 +17,8 @@
 //!   back to `../games/CAPZINS`.
 //! - `MOTIONVM_GAMEDATA_BIFI2` — the same for *Bi-Fi 2*, falling back to
 //!   `../games/BIFI2`.
+//! - `MOTIONVM_GAMEDATA_TELEKOM2` — the same for *Das Telekommando kehrt
+//!   zurück*, falling back to `../games/TELEKOM2`.
 //! - `MOTIONVM_SAVES` — the directory the games' own save directories are
 //!   under: the `saves/` the program writes, not `saves/ds1/`, because that
 //!   is what the engine is pointed at and it puts the game's slug on itself.
@@ -35,7 +37,8 @@
 //!
 //! A game is recognized by its own room container — `DSROOM.DAT`,
 //! `CZROOM.DAT`, `BFROOM.DAT` — not by `XP01.EXE`: that is a name, not a
-//! signature.
+//! signature. *Das Telekommando kehrt zurück* keeps a file per room and is
+//! recognized by the first, `ROOM00.DAT`.
 //!
 //! The reference digests the suites hold their register streams and the
 //! location logic's cases to are in [`digest`].
@@ -131,6 +134,18 @@ pub fn gamedata_bifi2() -> Option<PathBuf> {
         fallback: "../../../games/BIFI2",
         probe: "BFROOM.DAT",
         name: "Bi-Fi 2",
+    })
+}
+
+/// *Das Telekommando kehrt zurück* (1993), or `None` when there is none to
+/// test. Panics on a `MOTIONVM_GAMEDATA_TELEKOM2` that names another
+/// directory.
+pub fn gamedata_telekom2() -> Option<PathBuf> {
+    title(&Install {
+        var: "MOTIONVM_GAMEDATA_TELEKOM2",
+        fallback: "../../../games/TELEKOM2",
+        probe: "ROOM00.DAT",
+        name: "Das Telekommando kehrt zurück",
     })
 }
 

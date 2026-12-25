@@ -441,6 +441,12 @@ pub struct WalkEdge {
 /// Schatten's `0x726A`, `imul ax, 2Eh` at `0x0B8F1`).
 pub const GRAPH_HEADER: usize = 0x2E;
 
+/// The stride of the walk-graph headers in a room file of the 1993
+/// program: its fix-up `0248h:0000h` steps `add bx, 28h` from one header
+/// to the next (`0x24AA` in *Das Telekommando kehrt zurück*'s `XP01.EXE`),
+/// and its room loader finds the second header at `+2Ch` (`0x2823`).
+pub const GRAPH_HEADER_1993: usize = 0x28;
+
 /// A room slot's walk-graph resource, resource 0.
 ///
 /// The header at +4 holds `+0` the node count, `+2` the edge count and at
@@ -468,11 +474,25 @@ impl WalkGraph {
     /// `0x726A`). Most Dunkle Schatten rooms hold one; the nine with a
     /// person in them hold two, and graph 1 is the person's.
     pub fn parse_all(data: &[u8]) -> Vec<Self> {
+        Self::all_at(data, GRAPH_HEADER)
+    }
+
+    /// Every graph of a room file of the 1993 program, in header order:
+    /// the same records behind headers [`GRAPH_HEADER_1993`] apart.
+    ///
+    /// Counted in *Das Telekommando kehrt zurück*: rooms 14 and 16 hold
+    /// two graphs and the other fifteen that have a graph hold one.
+    pub fn parse_all_1993(data: &[u8]) -> Vec<Self> {
+        Self::all_at(data, GRAPH_HEADER_1993)
+    }
+
+    /// Every graph behind headers `stride` apart.
+    fn all_at(data: &[u8], stride: usize) -> Vec<Self> {
         let Some(count) = Self::count(data) else {
             return Vec::new();
         };
         (0..count)
-            .map_while(|k| Self::parse_graph(data, k))
+            .map_while(|k| Self::graph_at(data, k, stride))
             .collect()
     }
 
@@ -485,9 +505,10 @@ impl WalkGraph {
         (1..=8).contains(&count).then_some(count)
     }
 
-    /// Where graph `k`'s header sits: `4 + k·2Eh`.
-    fn header(k: usize) -> Option<usize> {
-        k.checked_mul(GRAPH_HEADER)?.checked_add(4)
+    /// Where graph `k`'s header sits behind headers `stride` apart:
+    /// `4 + k·stride`.
+    fn header(k: usize, stride: usize) -> Option<usize> {
+        k.checked_mul(stride)?.checked_add(4)
     }
 
     /// The mode word of graph `k`'s header (`+10h`), as the file has it.
@@ -495,16 +516,21 @@ impl WalkGraph {
     /// The snap `0A9Fh:0C59h` is what sets it to 0 (`0x0B7D0`); until then
     /// the walk routines read it as "no walk" (`0x0B0A6`–`0x0B0BB`).
     pub fn file_mode(data: &[u8], k: usize) -> Option<u16> {
-        let h = Self::header(k)?;
+        let h = Self::header(k, GRAPH_HEADER)?;
         (k < Self::count(data)?).then(|| u16le(data, h.checked_add(0x10)?).ok())?
     }
 
     /// Graph `k`: the header at `4 + k·2Eh`, laid out like graph 0's.
     pub fn parse_graph(data: &[u8], k: usize) -> Option<Self> {
+        Self::graph_at(data, k, GRAPH_HEADER)
+    }
+
+    /// Graph `k` behind headers `stride` apart.
+    fn graph_at(data: &[u8], k: usize, stride: usize) -> Option<Self> {
         if k >= Self::count(data)? {
             return None;
         }
-        let head = Record(bytes::<10>(data, Self::header(k)?).ok()?);
+        let head = Record(bytes::<10>(data, Self::header(k, stride)?).ok()?);
         let n = usize::from(head.u16::<0>());
         if n == 0 || n > 256 {
             return None;
@@ -830,7 +856,9 @@ fn compose(cells: &[u8; MAP_CELLS], cels: &[Picture]) -> Vec<u8> {
 }
 
 /// One room of `DSROOM.DAT`: the RDV picture, its hotspots, walk graphs and
-/// animations, taken from the slot's six resources.
+/// animations, taken from the slot's six resources. The resource numbers
+/// below are that slot's; [`Self::from_1993_file`] says where a room file
+/// of the 1993 program keeps the same things.
 #[derive(Debug, Clone)]
 pub struct RoomFile {
     /// The tiled playfield, resource 5.
@@ -845,9 +873,14 @@ pub struct RoomFile {
     pub walks: Vec<WalkGraph>,
     /// Resource 1, the `AN` block the slot's objects animate from — the
     /// `ANI` of the six the loader names, kept at `[286Dh]` (`0x7B4E`).
-    /// `None` when resource 1 is `NULLPTR`.
+    /// `None` when resource 1 is `NULLPTR`, and for a room file of the
+    /// 1993 program, which has no such resource.
     pub animations: Option<crate::ani::Animations>,
 }
+
+/// How many samples a room file of the 1993 program can carry: its
+/// resources 3 and 4.
+pub const ROOM_SAMPLES_1993: usize = 2;
 
 impl RoomFile {
     /// Graph 0, the one the player walks on.
@@ -899,6 +932,67 @@ impl RoomFile {
             })
         })())
     }
+
+    /// Parses one `ROOMnn.DAT` of *Das Telekommando kehrt zurück* (1993).
+    ///
+    /// A room of that program is a file of its own, a RIB that keeps at 0,
+    /// 1 and 2 what a `DSROOM.DAT` slot keeps at 5, 4 and 0:
+    ///
+    /// | Index | What |
+    /// |---:|---|
+    /// | 0 | the `RDV1.00` room |
+    /// | 1 | the hotspot table, the one a 1994 slot has |
+    /// | 2 | the walk graphs ([`WalkGraph::parse_all_1993`]) |
+    /// | 3, 4 | an `SM8` sample each ([`room_samples_1993`]) |
+    ///
+    /// The addresses are of that program's `XP01.EXE`. Its room loader
+    /// `0251h:000Eh` (`0x251E`) has the file's resources counted by
+    /// `00B2h:18FCh` (`0x241C`), which nulls the pointer of each one that
+    /// opens with the empty-slot literal (`0x243E`–`0x2464`), and takes
+    /// the room from the first, finding its trailer 24h bytes before that
+    /// resource's end (`0x25CE`–`0x25F8`). Each of the others it takes
+    /// only when the file has that many and the pointer is not null: the
+    /// hotspots (`0x2746`–`0x2763`) and the walk graphs
+    /// (`0x27D5`–`0x27F2`). There is no `AN` block.
+    ///
+    /// The hotspot table is handled as Dunkle Schatten's loader handles
+    /// its own: the pointer at `+0` leads to the records, the word at
+    /// `+6` counts them, they are 2Eh apart, and the seven offsets from
+    /// `+12h` of each become pointers (`0x276D`–`0x27C5` here,
+    /// `0x7A13`–`0x7A62` there).
+    ///
+    /// Counted: all 29 room files compose a 320×128 playfield through
+    /// this, 27 carry hotspots, and the 17 of rooms 00 to 16 walk graphs.
+    pub fn from_1993_file(rib: &Rib) -> Result<Self> {
+        let real = |i: usize| rib.get(i).filter(|b| !b.starts_with(crate::NULLPTR));
+        let rdv = rib.get(0).ok_or_else(|| Error::Corrupt {
+            what: "room file",
+            detail: "the RIB has no resource 0".into(),
+        })?;
+        Ok(RoomFile {
+            room: Room::parse(rdv)?,
+            hotspots: HotspotTable::parse(real(1).unwrap_or_default())?,
+            walks: real(2).map(WalkGraph::parse_all_1993).unwrap_or_default(),
+            animations: None,
+        })
+    }
+}
+
+/// The samples of one `ROOMnn.DAT` of *Das Telekommando kehrt zurück*:
+/// resources 3 and 4, each `None` when the file is shorter or the resource
+/// is the empty-slot literal.
+///
+/// That program's room loader keeps the two pointers in `[2F78h]` and
+/// `[2F7Ch]` (`0x2866`–`0x2890`, `0x2894`–`0x28BE` in its `XP01.EXE`),
+/// null for a file that has no such resource: entries 8 and 9 of the
+/// sample table at `[2F58h]` whose first seven are `PSAMPL.DAT`'s
+/// (`0x07D5`–`0x07F8`). The bytes are an `SM8` sample as shipped; reading one is the
+/// sound system's.
+///
+/// Counted: rooms 06, 28 and 30 carry one sample and room 21 two.
+pub fn room_samples_1993(rib: &Rib) -> [Option<&[u8]>; ROOM_SAMPLES_1993] {
+    let real = |i: usize| rib.get(i).filter(|b| !b.starts_with(crate::NULLPTR));
+    [real(3), real(4)]
 }
 
 /// What a slot holds beside a picture: its hotspots, walk graphs and `AN`

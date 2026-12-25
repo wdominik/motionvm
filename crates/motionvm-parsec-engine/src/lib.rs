@@ -5,7 +5,9 @@
 //! that reads FGROUP/RIB, `RDV1.00` rooms, hotspot tables and `II`
 //! dialogue. The executables themselves are treated as data: their text and
 //! table rows are read from the unpacked load image, never transcribed into
-//! literals and never executed. The game is *Dunkle Schatten*.
+//! literals and never executed. The games are *Dunkle Schatten*, *Captain
+//! Zins*, *Bi-Fi 2* and, on the library's older generation, *Das
+//! Telekommando kehrt zurück*.
 
 mod dac;
 mod draw;

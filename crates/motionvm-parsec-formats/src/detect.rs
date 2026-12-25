@@ -5,8 +5,10 @@
 //! folder, and each one's room container — `RESOURCE/DSROOM.DAT` for
 //! *Dunkle Schatten*, `RESOURCE/CZROOM.DAT` for *Captain Zins*,
 //! `RESOURCE/BFROOM.DAT` for *Bi-Fi 2* — is what
-//! tells a copy of it from any other directory. `XP01.EXE` alone does not:
-//! every one of them ships one, so it is a name, not a signature.
+//! tells a copy of it from any other directory. *Das Telekommando kehrt
+//! zurück* (1993) keeps a file per room instead ([`room_files_1993`]), and
+//! the first of them, `RESOURCE/ROOM00.DAT`, tells it. `XP01.EXE` alone
+//! does not: every one of them ships one, so it is a name, not a signature.
 //!
 //! A flattened copy that put the DAT files next to the EXEs still matches:
 //! [`resource_dir`] looks in `RESOURCE/` when it exists and in `dir` itself
@@ -27,11 +29,19 @@ pub enum Title {
     /// *Bi-Fi 2 - Action in Hollywood* (1994). `BFROOM.DAT` contains the
     /// room resources, in the same container.
     BiFi2,
+    /// *Das Telekommando kehrt zurück* (1993). A file per room,
+    /// `ROOM00.DAT` and on.
+    Telekommando2,
 }
 
 impl Title {
     /// Every game, in the order [`identify`] looks for their room containers.
-    pub const ALL: [Title; 3] = [Self::DunkleSchatten, Self::CaptainZins, Self::BiFi2];
+    pub const ALL: [Title; 4] = [
+        Self::DunkleSchatten,
+        Self::CaptainZins,
+        Self::BiFi2,
+        Self::Telekommando2,
+    ];
 
     /// The key the game's files are found under, never a word in a
     /// sentence: the folder its install is usually unpacked into, in lower
@@ -44,6 +54,7 @@ impl Title {
             Self::DunkleSchatten => "ds1",
             Self::CaptainZins => "capzins",
             Self::BiFi2 => "bifi2",
+            Self::Telekommando2 => "telekom2",
         }
     }
 
@@ -54,6 +65,7 @@ impl Title {
             Self::DunkleSchatten => "Dunkle Schatten",
             Self::CaptainZins => "Captain Zins",
             Self::BiFi2 => "Bi-Fi 2 - Action in Hollywood",
+            Self::Telekommando2 => "Das Telekommando kehrt zurück",
         }
     }
 
@@ -65,24 +77,32 @@ impl Title {
         }
     }
 
-    /// The room container the game ships, in `RESOURCE/`: the file that
-    /// identifies a copy.
+    /// The room container the game ships, in `RESOURCE/`, or its first room
+    /// file: the file that identifies a copy.
     pub fn room_file(self) -> &'static str {
         match self {
             Self::DunkleSchatten => "DSROOM.DAT",
             Self::CaptainZins => "CZROOM.DAT",
             Self::BiFi2 => "BFROOM.DAT",
+            Self::Telekommando2 => "ROOM00.DAT",
         }
     }
 
     /// The file that identifies a copy, the way a player is told where to
-    /// find it: the room container the game ships.
+    /// find it: see [`Title::room_file`].
     pub fn needs(self) -> &'static str {
         match self {
             Self::DunkleSchatten => "RESOURCE/DSROOM.DAT beside XP01.EXE",
             Self::CaptainZins => "RESOURCE/CZROOM.DAT beside XP01.EXE",
             Self::BiFi2 => "RESOURCE/BFROOM.DAT beside XP01.EXE",
+            Self::Telekommando2 => "RESOURCE/ROOM00.DAT beside XP01.EXE",
         }
+    }
+
+    /// Whether the rooms are files of their own ([`room_files_1993`])
+    /// rather than slots of one container.
+    pub fn has_room_files(self) -> bool {
+        self == Self::Telekommando2
     }
 }
 
@@ -107,12 +127,27 @@ fn find_ci_dir(dir: &Path, name: &str) -> Option<PathBuf> {
 }
 
 /// Which game `dir` holds, or `None` when it holds none: the first of
-/// [`Title::ALL`] whose room container is there.
+/// [`Title::ALL`] whose [`Title::room_file`] is there.
 pub fn identify(dir: &Path) -> Option<Title> {
     let res = resource_dir(dir);
     Title::ALL
         .into_iter()
         .find(|t| find_ci(&res, t.room_file()).is_some())
+}
+
+/// The room files of a directory of the 1993 program, by room number:
+/// every `ROOMnn.DAT` there is, in order. Empty for any other directory.
+///
+/// The room loader of *Das Telekommando kehrt zurück* (`0251h:000Eh` in
+/// its `XP01.EXE`) takes the name `RESOURCE\ROOM%%.DAT` (`DS:1261h`,
+/// `0x2541`) and writes the room number over the two `%` as two decimal
+/// digits (`0x2562`–`0x259A`); [`crate::RoomFile::from_1993_file`] reads
+/// what it loads.
+pub fn room_files_1993(dir: &Path) -> Vec<(u8, PathBuf)> {
+    let res = resource_dir(dir);
+    (0..100u8)
+        .filter_map(|n| Some((n, find_ci(&res, &format!("ROOM{n:02}.DAT"))?)))
+        .collect()
 }
 
 /// A file from `dir` or its `RESOURCE/` folder, whatever case it is spelled
@@ -142,7 +177,25 @@ mod tests {
         assert_eq!(identify(&dir), Some(Title::CaptainZins));
         let dir = holding("third", &["BFROOM.DAT"]);
         assert_eq!(identify(&dir), Some(Title::BiFi2));
+        let dir = holding("fourth", &["ROOM00.DAT"]);
+        assert_eq!(identify(&dir), Some(Title::Telekommando2));
         let dir = holding("none", &["PANELS.DAT"]);
         assert_eq!(identify(&dir), None);
+    }
+
+    /// Room files are found by number, and the first of them is the game.
+    #[test]
+    fn room_files_are_found_by_number() {
+        let dir = holding(
+            "files",
+            &["ROOM00.DAT", "room07.dat", "ROOM7.DAT", "ROOMS.DAT"],
+        );
+        let found: Vec<u8> = room_files_1993(&dir).into_iter().map(|(n, _)| n).collect();
+        assert_eq!(found, [0, 7]);
+        assert_eq!(identify(&dir), Some(Title::Telekommando2));
+        let dir = holding("later-files", &["ROOM07.DAT"]);
+        assert_eq!(identify(&dir), None);
+        let dir = holding("container", &["DSROOM.DAT"]);
+        assert!(room_files_1993(&dir).is_empty());
     }
 }

@@ -30,6 +30,9 @@ pub struct Mixer {
     pub(crate) fm_setup: Option<(Gtl, FmTables)>,
     /// Why the FM driver could not be set up, when it could not.
     pub(crate) music_off: Option<String>,
+    /// Whether the music and the samples reach the output. Both run on
+    /// either way: the game waits for a voice to end.
+    heard: (bool, bool),
 }
 
 impl Mixer {
@@ -43,6 +46,7 @@ impl Mixer {
             speech_enabled: true,
             fm_setup: None,
             music_off: None,
+            heard: (true, true),
         }
     }
 
@@ -50,6 +54,12 @@ impl Mixer {
     /// missing or do not read; the sounds and voices play regardless.
     pub fn music_off(&self) -> Option<&str> {
         self.music_off.as_deref()
+    }
+
+    /// Says whether the music is heard, and whether the sounds and voices
+    /// are. What is not heard still plays, and ends when it would.
+    pub fn set_heard(&mut self, music: bool, voc: bool) {
+        self.heard = (music, voc);
     }
 
     pub(crate) fn play_voc(&mut self, sample: VocSample) {
@@ -121,14 +131,18 @@ impl Mixer {
             if let Some(v) = self.voc.as_mut() {
                 let i = super::num::sample_index(v.pos);
                 if i < v.pcm.len() {
-                    s += (f32::from(v.pcm[i]) - 128.0) / 128.0;
+                    if self.heard.1 {
+                        s += (f32::from(v.pcm[i]) - 128.0) / 128.0;
+                    }
                     v.pos += f64::from(v.rate) / sr;
                 } else {
                     self.voc = None;
                 }
             }
             if let Some(m) = self.music.as_mut() {
-                m.mix_sample(sr, &mut s);
+                let mut unheard = 0.0;
+                let out = if self.heard.0 { &mut s } else { &mut unheard };
+                m.mix_sample(sr, out);
             }
             let s = s.clamp(-1.0, 1.0);
             if frame.len() == 2 {

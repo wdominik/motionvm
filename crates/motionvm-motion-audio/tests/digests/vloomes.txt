@@ -7,10 +7,10 @@
 # `digest` module for what each one covers.
 tune_0  0x3de77b62e97e13f1
 tune_1  0x23c992f27c00c111
-tune_10  0x8d8d6d36a33ae82e
+tune_10  0xb95044e1c9f0af0a
 tune_11  0x0a1767e3ddfffc50
-tune_12  0x77ba44974469d3df
-tune_13  0xcc5a10cf30412b08
+tune_12  0x7b601456d07fa4bf
+tune_13  0x5eb808ff9cc652e9
 tune_2  0xf9f8241ba52f47d7
 tune_3  0xf9b3a25fc998fbc8
 tune_4  0x1005d8fe52b7d4d6

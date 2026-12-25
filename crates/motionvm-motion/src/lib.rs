@@ -111,6 +111,7 @@ impl Playable for Front {
             &self.dir,
             self.game.generation(),
             config.audio.render_rate.get(),
+            config.audible,
         ) {
             Ok((renderer, sink)) => {
                 self.audio = Some(renderer);

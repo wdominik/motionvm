@@ -28,6 +28,32 @@ fn speech_voc_is_not_ten_milliseconds() {
     assert!(mix.voc_playing(), "VOC must still be playing after 200 ms");
 }
 
+/// A voice that is not heard is silence of the same length, which is what
+/// the game waits by; with the music unheard as well the output is empty
+/// throughout.
+#[test]
+fn what_is_not_heard_plays_as_long() {
+    let Some(gd) = load_game_data() else { return };
+    let run = |music: bool, voc: bool| {
+        let raw = gd.voc_bytes("SP22.VOC").expect("SP22.VOC");
+        let mut mix = audio::Mixer::new(22050);
+        mix.set_heard(music, voc);
+        mix.play_voc(VocSample::parse(raw).expect("parse"));
+        let (mut blocks, mut heard) = (0, false);
+        while mix.voc_playing() {
+            let mut buf = [0f32; 2 * 64];
+            mix.fill(&mut buf);
+            heard |= buf.iter().any(|&s| s != 0.0);
+            blocks += 1;
+        }
+        (blocks, heard)
+    };
+    let (length, heard) = run(true, true);
+    assert!(heard && length > 300, "{length} blocks");
+    assert_eq!(run(false, true), (length, true), "a voice is no music");
+    assert_eq!(run(true, false), (length, false));
+}
+
 #[test]
 fn music_output_is_audible() {
     let Some(gd) = load_game_data() else { return };

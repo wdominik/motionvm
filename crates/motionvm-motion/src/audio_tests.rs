@@ -23,7 +23,8 @@ fn picture(game: &mut dyn Playable) -> (Vec<u8>, motionvm_playable::Palette) {
 
 fn reference(dir: &Path, rate: u32) -> (Box<dyn Driven>, Box<dyn music::Renderer>) {
     let mut game = titles::open(dir).unwrap();
-    let (audio, sink) = music::open_music(dir, game.generation(), rate).unwrap();
+    let (audio, sink) =
+        music::open_music(dir, game.generation(), rate, Default::default()).unwrap();
     game.set_music(sink);
     game.set_start_time(Default::default());
     game.start().unwrap();

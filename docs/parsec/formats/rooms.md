@@ -163,6 +163,17 @@ The axis word is the room's choice, not the edge's slope: of the 559 edges
 in the game's rooms, 193 are non-zero, 57 of them at least as wide as they
 are tall, and 5 of the 366 zero ones are taller than they are wide.
 
+## The room files of the 1993 program
+
+*Das Telekommando kehrt zurück* (1993) has no room container. Each of its
+rooms is a file, `ROOMnn.DAT`, and the file is one RIB that keeps at 0, 1
+and 2 what a slot above keeps at 5, 4 and 0, with up to two `SM8` samples
+behind them and no `AN` block, object map or dialogue bank. Its walk-graph
+headers are `28h` bytes apart, not `2Eh`. The room, the hotspot table and
+the node and edge records are the ones on this page
+([the game's page](../games/telekom2/README.md#the-room-files), with that
+program's addresses).
+
 ## See also
 
 - [The object map](object-map.md) — what a forest or maze row renames in slot 20's picture

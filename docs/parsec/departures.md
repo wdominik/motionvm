@@ -2,7 +2,7 @@
 
 # Departures from the Original
 
-*PARSEC, and the games motionvm plays on it — Dunkle Schatten, Captain Zins and Bi-Fi 2 among them — the one ledger of where motionvm knowingly does something else, and why. What is not yet known about the original is a different record and lives in [open questions](open-questions.md).*
+*PARSEC, and the games motionvm plays on it — Dunkle Schatten, Captain Zins, Bi-Fi 2 and Das Telekommando kehrt zurück among them — the one ledger of where motionvm knowingly does something else, and why. What is not yet known about the original is a different record and lives in [open questions](open-questions.md).*
 
 The rest of this documentation describes the original programs. This page
 is the single ledger of the places where **motionvm knowingly does
@@ -14,6 +14,10 @@ Everything here is a deliberate choice. Faithfulness is the default and
 the subsystem pages are written as if it were absolute; each entry below is
 a signed exception to that, with the evidence it rests on and what a player
 can tell from it.
+
+The addresses are Dunkle Schatten's unless an entry names another title. Das
+Telekommando kehrt zurück is on another generation of the library, and its
+departures are [a section of their own](#das-telekommando-kehrt-zurück).
 
 ## Starting and jumping
 
@@ -282,6 +286,75 @@ machine's, the first of which Captain Zins's title program shares:
   screen can show parts of several of its pictures at once; where the
   portrait stands is the hundredths since the pass began either way.
   The clock the pass sets to 0 is taken as starting on a hundredth.
+
+## Das Telekommando kehrt zurück
+
+Addresses here are of this game's `XP01.EXE` ([the
+game](games/telekom2/README.md)).
+
+**The sound is always the best the game knows.** The original learns what
+card there is from `PSMCFG3.DAT`, which its setup program writes, and does
+not start without it. Here the file is never read, whether it is there or
+not: the music plays on the Ad Lib and the digital sound on the Sound
+Blaster (`DMABLAST.DRV`). The setup's other choices are not offered — three
+further digital drivers, effects on the PC's speaker, and the oldest Sound
+Blaster's playback at 70 percent of the speed (`0x0DDE`). The drivers'
+blocks are not taken from the program's heap, so the word that says how
+much memory is in use, `[2F42h]`, is 20 lower; only the statistics read it.
+
+**A game is written as soon as it is saved.** "Speichern" fills the block in
+memory and nothing more; the original writes the file as it is left, after
+the main loop (`0x06AF`). A window closed before that would lose the game, so
+the original's writer runs at once here, and the random numbers it seeds are
+put back as they were. A block that was written is not written again at the
+end.
+
+**A saved game that cannot be written, or does not hold, is a notice.** The
+original ends the program with a text in both cases (`0xAB8F`, `0xABB7`,
+`0xAA3D`). Here the text stands in the panel's line until a key or a button
+is pressed; the game goes on, or a new one begins, and the file is left
+alone.
+
+**A saved game holds three addresses it cannot share.** The figure's record
+in `TK2.SAV` has the segment of a room's routine (`+443h` in the file), and
+it and the record behind it the segment of a walk graph (`+44Eh`, `+47Eh`).
+The original stores them as its memory lay at the time. Here the first is
+the segment ahead of loading, and a file from the original is understood by
+the offset beside it. The other way round does not hold: once room 12
+(`0x0CEA7`) or room 16 (`0x0DBD3`) has given the figure a routine, the
+original would call it at a segment where its own is not, as it would with a
+file of its own if it were loaded elsewhere. The original has not been given a
+file written here.
+
+**A step is one interrupt of the timer and one turn of the loop.** The
+interrupts come every `26D6h` cycles, 120 a second, and a room's loop runs
+once for each; the original's loop runs as often as the machine lets it. The
+credits at the end, which wait for nothing and strew ten specks of the
+picture a pass, so take 120 passes a second.
+
+**The options' dissolve takes a fixed count of draws, and it is reckoned.**
+As in the 1994 titles, the loop draws for a second (`0x08C2A`–`0x08C76`).
+The count here, 284 000, is what a machine of 25 000 instructions a
+millisecond — the setting the 1994 counts were measured at — makes of the
+loop's 88 instructions. It has not been measured.
+
+**A host's jump enters by a door of the game's.** `--loc N` alone takes the
+entry another room uses for that room, the one a player comes by first;
+`--entry E` names another. The title program is taken down as in the 1994
+titles, and the options `XP01` opens at its start are closed with the Escape
+key. A jump to rooms 26 to 28, which lead back to where the player was, notes
+that room, or room 0 where there is none yet. 32 and 33 are the two
+scenes that run a dialogue on a cleared picture. A number the table has no
+place for is ignored: 17, 18, 31 and everything past 33.
+
+**The statistics are not kept.** Started with `STAT`, the original reads and
+writes `XP01STAT.DMP`, how often each room was entered. There is no way to
+pass that argument here, and the file is neither read nor written.
+
+**The pointer is where the host's mouse is.** The program asks the mouse
+driver for motion and speeds it up; here the host's position is taken at the
+timer's call (`102Ch:0D10h`), clamped to the limits. The keys move the
+pointer as in the original.
 
 ## See also
 

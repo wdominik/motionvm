@@ -11,7 +11,7 @@ mod audio;
 mod start;
 pub use audio::{AudioConfig, PcmClock, PcmSink};
 mod time;
-pub use start::{LaunchSwitch, LaunchValues, StartConfig};
+pub use start::{Audible, LaunchSwitch, LaunchValues, StartConfig};
 pub use time::{ExactDuration, LocalDateTime};
 
 pub use motionvm_render::{Frame, Framebuffer, Palette};

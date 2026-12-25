@@ -8,7 +8,7 @@
 //! without opening one.
 
 use super::roster;
-use motionvm_playable::{LocalDateTime, Playable, StartConfig};
+use motionvm_playable::{Audible, LocalDateTime, Playable, StartConfig};
 use std::path::PathBuf;
 
 /// The usage text, with the game list built from the roster so the two
@@ -41,7 +41,9 @@ options:
                   places — instead of where the game would begin.
   --entry E       with --loc: arrive in it through the game's own arrival
                   point E. A game whose locations have none refuses it.
-  --no-sound      do not open an audio device.
+  --no-music      play without the music.
+  --no-effects    play without the sound effects and the voices.
+  --no-sound      do not open an audio device: neither is heard.
   -h, --help      this text; with GAMEDIR, also show its launch switches.
 "
     )
@@ -78,6 +80,8 @@ pub(crate) struct Options {
     /// is a point of some location.
     pub(crate) entry: Option<i32>,
     pub(crate) quiet: bool,
+    /// What of the sound is heard while there is a device.
+    pub(crate) audible: Audible,
     pub(crate) help: bool,
     /// Validated against the opened game before any startup commands run.
     pub(crate) switches: Vec<String>,
@@ -103,6 +107,7 @@ pub(crate) fn parse_args(args: &[String]) -> Result<Options, String> {
         wanted: None,
         entry: None,
         quiet: false,
+        audible: Audible::default(),
         help: false,
         switches: Vec::new(),
     };
@@ -124,6 +129,8 @@ pub(crate) fn parse_args(args: &[String]) -> Result<Options, String> {
         match a.as_str() {
             "-h" | "--help" => opt.help = true,
             "--no-sound" => opt.quiet = true,
+            "--no-music" => opt.audible.music = false,
+            "--no-effects" => opt.audible.effects = false,
             "--loc" => {
                 let v = value("--loc")?;
                 opt.wanted = Some(
@@ -166,7 +173,7 @@ pub(crate) fn parse_args(args: &[String]) -> Result<Options, String> {
 }
 
 /// The window's own flags, which no game's switch may take over.
-const GLOBAL_FLAGS: [&str; 4] = ["help", "loc", "entry", "no-sound"];
+const GLOBAL_FLAGS: [&str; 6] = ["help", "loc", "entry", "no-sound", "no-music", "no-effects"];
 
 /// Checks what the opened game declares: well-formed keys, none twice, and
 /// none a global flag would have consumed before the game saw it. Shared by
@@ -301,6 +308,20 @@ mod tests {
         assert_eq!(o.dir, None, "no path means the dialog, not ../gamedata");
         assert_eq!(o.wanted, None);
         assert!(!o.quiet);
+        assert_eq!(o.audible, Audible::default());
+    }
+
+    #[test]
+    fn music_and_effects_are_turned_off_apart() {
+        for (args, music, effects) in [
+            (vec!["--no-music"], false, true),
+            (vec!["--no-effects"], true, false),
+            (vec!["--no-effects", "--no-music"], false, false),
+        ] {
+            let o = parse(&args).unwrap();
+            assert_eq!(o.audible, Audible { music, effects }, "{args:?}");
+            assert!(!o.quiet, "{args:?}: the device is still opened");
+        }
     }
 
     /// What the program writes must not land in the working directory, because
@@ -356,7 +377,14 @@ mod tests {
     #[test]
     fn the_usage_text_names_every_option() {
         let text = usage();
-        for flag in ["--loc N", "--entry E", "--no-sound", "-h, --help"] {
+        for flag in [
+            "--loc N",
+            "--entry E",
+            "--no-music",
+            "--no-effects",
+            "--no-sound",
+            "-h, --help",
+        ] {
             assert!(text.contains(flag), "{flag} missing from:\n{text}");
         }
     }

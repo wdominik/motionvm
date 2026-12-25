@@ -19,6 +19,27 @@ pub struct LaunchSwitch {
 /// Values for the declared boolean options.
 pub type LaunchValues = BTreeMap<String, bool>;
 
+/// Which parts of a game's sound are heard. The default is all of it.
+///
+/// This is about listening and nothing else: the game asks for every sound
+/// it would, and waits as long for one, whether it is heard or not.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Audible {
+    /// The music, with every voice of a song, the digital ones too.
+    pub music: bool,
+    /// The digital sounds a game plays beside its music: effects and speech.
+    pub effects: bool,
+}
+
+impl Default for Audible {
+    fn default() -> Self {
+        Self {
+            music: true,
+            effects: true,
+        }
+    }
+}
+
 /// Inputs fixed before the first startup command. The PCM sink is passed
 /// separately so a device cannot affect the simulation configuration.
 #[non_exhaustive]
@@ -28,6 +49,8 @@ pub struct StartConfig {
     pub local_time: LocalDateTime,
     /// Render rate and maximum audio-service interval.
     pub audio: AudioConfig,
+    /// Which parts of the sound are rendered to be heard.
+    pub audible: Audible,
     /// Validated values, including defaults for every declared switch.
     pub switches: LaunchValues,
 }
@@ -71,6 +94,7 @@ impl StartConfig {
         Ok(Self {
             local_time,
             audio: AudioConfig::default(),
+            audible: Audible::default(),
             switches,
         })
     }

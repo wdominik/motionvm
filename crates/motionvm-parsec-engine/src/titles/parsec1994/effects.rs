@@ -18,6 +18,7 @@
 
 use super::music::Call;
 use crate::num;
+use crate::titles::pc::{RETRACE_DEN, RETRACE_NUM};
 use std::collections::VecDeque;
 
 use motionvm_render::Framebuffer;
@@ -26,17 +27,12 @@ use motionvm_render::Framebuffer;
 const ROWS: usize = 128;
 const WIDTH: usize = 320;
 
-/// The VGA's vertical retrace in mode 13h: 25.175 MHz over 800 × 449
-/// clocks, 70.086 Hz. A property of the hardware, not of the program; the
-/// effects wait on it through two copies of the same loop on port `3DAh`:
-/// the far `1AFA:00F0`, which segment `10B8h` calls (`0x10EAE`,
-/// `0x1163D`), and the near `1373:000E`, which `1373:028F` and
-/// `1373:02F0` call (`0x139DB`, `0x13A36`) for the slide of `10B8:0CAB`
-/// (`0x1188D`, `0x1192C`). Counted against
-/// the PIT's 1 193 182 Hz in integers: a retrace every
-/// `1193182 · 359200 / 25175000` PIT cycles.
-pub(crate) const RETRACE_NUM: u64 = 1_193_182 * 800 * 449;
-pub(crate) const RETRACE_DEN: u64 = 25_175_000;
+// The retrace the effects wait on, [`RETRACE_NUM`] over [`RETRACE_DEN`]
+// cycles of the PIT, is a property of the hardware; the program waits on it
+// through two copies of the same loop on port `3DAh`: the far `1AFA:00F0`,
+// which segment `10B8h` calls (`0x10EAE`, `0x1163D`), and the near
+// `1373:000E`, which `1373:028F` and `1373:02F0` call (`0x139DB`,
+// `0x13A36`) for the slide of `10B8:0CAB` (`0x1188D`, `0x1192C`).
 
 /// One queued piece.
 #[derive(Debug, Clone)]

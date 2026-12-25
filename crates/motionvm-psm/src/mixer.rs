@@ -2,7 +2,25 @@
 //! digital voices summed into one 8-bit DMA buffer.
 //!
 //! File offsets in this module are `DMABLAST.DRV`'s (its code-segment
-//! offsets), and the bracketed ones name the driver's own cells.
+//! offsets) in the 9840-byte build, and the bracketed ones name the
+//! driver's own cells.
+//!
+//! **The earlier build.** The 9632-byte build, its trailer at `0x258a`, has
+//! the same mixer but for four things; offsets named with it are its own.
+//!
+//! - It counts a sample's bytes from one more than the header has
+//!   (`0x200b`, `0x2423`, `0x19ac`, `0x19cd`) and, on the held path, takes
+//!   one off before it fetches (`0x1920`), not after. So the last byte is
+//!   held until the step after it falls due, and a further pass begins at
+//!   that same step, inside the block (`0x19dc`). The fast path still
+//!   counts after the output (`0x196f`), and with the extra count can fetch
+//!   the byte behind the sample; the rebuild has silence there.
+//! - A block with nothing to mix leaves both halves as they stand
+//!   (`0x187b`), where the later build fills one with silence.
+//! - `StopAll` leaves the channels as they are (`0x2036` returns while the
+//!   mixer runs), so a play after it goes on with what they had left.
+//! - A start before the interrupt has seen a stop rearms the mixer at once
+//!   (`0x1adb`–`0x1af3`) and mixes nothing itself.
 //!
 //! **Channels.** Installed with `n` channels (entry 0, clamped to 1–8 at
 //! `0x0e5f`–`0x0e6f`), the driver keeps one table row per channel: channel
@@ -102,7 +120,7 @@
 //! `0x1b35`), and a block here is mixed whole before time moves on. The
 //! rate therefore stays the file's.
 
-use crate::dma::DmaDriver;
+use crate::dma::{DmaDriver, MixerCode};
 use crate::format::{MDH_VOICES, Mdh, Sample};
 use crate::num;
 use std::sync::Arc;
@@ -281,6 +299,7 @@ fn voice_volume(level: u8, scale: u16, shift: u8) -> u16 {
 /// The mixer of `DMABLAST.DRV`, installed.
 #[derive(Debug, Clone)]
 pub struct Mixer {
+    code: MixerCode,
     channels: [Channel; CHANNELS],
     voices: [VoiceState; MDH_VOICES],
     /// Effect channels (`[1182h]` / 2).
@@ -348,6 +367,7 @@ impl Mixer {
         }
         channels[0].priority = 0xff;
         Self {
+            code: driver.code,
             channels,
             voices: Default::default(),
             effects,
@@ -392,7 +412,8 @@ impl Mixer {
     /// `repeats + 1` passes, and the mixer started if it stands. Answers the
     /// channel, or `None` where the driver would take a path the rebuild
     /// does not build — the direct path, a sample the routine cannot step,
-    /// a held sample of 128 bytes or fewer played more than once, or a
+    /// a held sample of 128 bytes or fewer played more than once (in the
+    /// later build alone), or a
     /// search the cursor has sent off the round with every channel busy
     /// (the module's words on passes and on what is not taken).
     ///
@@ -415,7 +436,11 @@ impl Mixer {
             return None;
         }
         let passes = repeats.wrapping_add(1);
-        if passes != 1 && self.held(sample) && sample.pcm.len() <= SHORT {
+        if self.code == MixerCode::Later
+            && passes != 1
+            && self.held(sample)
+            && sample.pcm.len() <= SHORT
+        {
             return None;
         }
         let w = self.search()?;
@@ -434,7 +459,7 @@ impl Mixer {
         ch.fraction = 0xffff;
         ch.touched = 0xff;
         ch.sample = Some(Arc::clone(sample));
-        ch.rest = u16::try_from(sample.pcm.len()).unwrap_or(u16::MAX);
+        ch.rest = self.code.remaining(sample.pcm.len());
         ch.read = 0;
         ch.playing = true;
         self.live = 1;
@@ -512,10 +537,15 @@ impl Mixer {
     /// a song start runs the mixer again. The entry's argument makes the
     /// caller wait for that interrupt (`0x2139`–`0x2145`), which is the
     /// caller's to do.
+    ///
+    /// The earlier build stops the mixer alone: `0x2036` clears the channels
+    /// only where the direct path plays, which is not built.
     pub fn stop_all(&mut self) {
-        for ch in &mut self.channels[..self.top] {
-            ch.playing = false;
-            ch.touched = 1;
+        if self.code == MixerCode::Later {
+            for ch in &mut self.channels[..self.top] {
+                ch.playing = false;
+                ch.touched = 1;
+            }
         }
         self.running = false;
     }
@@ -525,6 +555,9 @@ impl Mixer {
     /// callback reads. The chunk was checked when it was read.
     pub fn set_music(&mut self, music: Option<Arc<Music>>) {
         self.voices_off();
+        if music.is_some() {
+            self.streaming = 0; // `0x2550`
+        }
         self.music = music;
     }
 
@@ -681,7 +714,7 @@ impl Mixer {
         let rest = voice
             .sample
             .as_deref()
-            .map_or(0, |s| u16::try_from(s.pcm.len()).unwrap_or(u16::MAX));
+            .map_or(0, |s| self.code.remaining(s.pcm.len()));
         let on = voice.state == 2;
         let ch = &mut self.channels[self.first_voice + v];
         // The header is the voice's unless a play took the channel since
@@ -709,7 +742,10 @@ impl Mixer {
     /// channel goes idle and switched off, its touched byte the voice count.
     fn voices_off(&mut self) {
         let count = self.top - self.first_voice;
-        self.streaming = 0;
+        // `0x2391` returns before `0x23a8` when no channels are released.
+        if count != 0 || self.code == MixerCode::Later {
+            self.streaming = 0;
+        }
         if count == 0 {
             return;
         }
@@ -724,12 +760,17 @@ impl Mixer {
 
     /// `0x20e6`–`0x20fa` and `0x25ce`–`0x25e4`: a mixer that runs goes on;
     /// one that stands starts now, from rest; one whose stop the interrupt
-    /// has not yet seen starts at that interrupt.
+    /// has not yet seen starts at that interrupt — or, in the earlier
+    /// build, runs again from here, its next block for the first half
+    /// (`0x1adb`–`0x1af3`).
     fn start_or_wait(&mut self) {
         if self.running {
             return;
         }
-        if self.acknowledged {
+        if self.acknowledged && self.code == MixerCode::Earlier {
+            self.fresh = true;
+            self.running = true;
+        } else if self.acknowledged {
             self.pending = true;
         } else {
             self.start();
@@ -743,6 +784,7 @@ impl Mixer {
     fn start(&mut self) {
         self.live = 1;
         self.fresh = true;
+        self.acknowledged = self.code == MixerCode::Earlier;
         self.mix_block();
         self.mix_block();
     }
@@ -828,6 +870,11 @@ impl Mixer {
                 self.channels[k].touched = 0;
             }
         }
+        if self.live == 0 && self.code == MixerCode::Earlier {
+            // `0x187b` skips the half switch and leaves its contents intact.
+            self.running = false;
+            return;
+        }
         if self.fresh {
             // `0x04b0`/`0x0500`: the first block after a start goes to the
             // first half.
@@ -847,8 +894,9 @@ impl Mixer {
         }
     }
 
-    /// The sample routine (`0x196b`) for channel `k`, into the accumulator
-    /// and, for a restart on the held path, one word past it — the cursor.
+    /// The sample routine (`0x196b`, and `0x18a8` in the earlier build) for
+    /// channel `k`, into the accumulator and, for a restart on the later
+    /// build's held path, one word past it — the cursor.
     fn run(&mut self, k: usize, acc: &mut [u16; BLOCK]) {
         self.live = self.live.wrapping_add(1);
         let [lo, hi] = num::split(self.period);
@@ -865,7 +913,7 @@ impl Mixer {
             return;
         }
         let pcm = &sample.pcm;
-        let len = u16::try_from(pcm.len()).unwrap_or(u16::MAX);
+        let len = self.code.remaining(pcm.len());
         let byte = |at: u16| pcm.get(usize::from(at)).copied().unwrap_or(0x80);
         // `add [di], dx` at the output `di`: past the 128 words, the play
         // cursor. A second word past them is the channel count, which the
@@ -887,11 +935,25 @@ impl Mixer {
                 fraction = f;
                 if carry {
                     // `0x19e3`: a fetch, and after a restart the next.
+                    if self.code == MixerCode::Earlier {
+                        // `0x1920` decides the pass before `0x1926` loads.
+                        rest = rest.wrapping_sub(1);
+                        if rest == 0 {
+                            if !pass_over(ch) {
+                                return;
+                            }
+                            // `0x19cd` reloads length + 1, `0x19dc` returns to DEC.
+                            (read, rest) = (0, len.wrapping_sub(1));
+                        }
+                    }
                     loop {
                         held = contribution(byte(read), volume);
                         read = read.wrapping_add(1);
                         put(di, held);
                         di += 1;
+                        if self.code == MixerCode::Earlier {
+                            break;
+                        }
                         rest = rest.wrapping_sub(1);
                         if rest != 0 {
                             break;

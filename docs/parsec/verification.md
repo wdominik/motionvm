@@ -2,7 +2,7 @@
 
 # Verification
 
-*What motionvm has been held against for the games it plays on PARSEC — Dunkle Schatten, Captain Zins and Bi-Fi 2. Deliberate divergences are a different record and live in [departures](departures.md).*
+*What motionvm has been held against for the games it plays on PARSEC — Dunkle Schatten, Captain Zins, Bi-Fi 2 and Das Telekommando kehrt zurück. Deliberate divergences are a different record and live in [departures](departures.md).*
 
 There are three kinds of check here, as there are for every family in this
 project, and the distinctions matter enough to be written down rather than
@@ -59,6 +59,82 @@ cases whose inputs hand the logic a null record it then writes through, and
 the options' gate, which is library code. The tracer takes the argument
 counts of the script's interaction (three words, `0x0B764`–`0x0B861`) and
 of the callback (one, `0x0A015`) from their listings.
+
+The rooms of Das Telekommando kehrt zurück are held the same way, against the
+routines of its own `XP01.EXE`: **7 459 cases over 49 entry points** — 6 825
+runs of the 28 room handlers, 532 of the 18 routines that thirteen of the
+rooms hand the engine for their objects, and 102 of the three further routines
+of the room table, which are no rooms. The routines the rooms share and the
+program around them follow below, and the running game is held [on its
+own](#das-telekommando-kehrt-zurück-running). A call's line in its trace ends
+in a hash of the bytes changed so far, so whether a store comes before a call
+or after it is part of what a case holds, and the colors a palette call is
+handed are written out beside its arguments.
+
+Its cases are chosen in four steps. One input is kept per path through
+the code. Each of those is then varied in one field at a time over the
+values the code compares the field with, their neighbors and the all-ones
+value; the original is run on every variation, and the variations that
+change what a digest sees are kept, so that a comparison read as `>=`
+where the original has `=`, or signed where it is unsigned, fails a case.
+A digest sees only the bytes that changed, so a store of the value that
+was already there is invisible: every place the routines store to is
+preset to all ones in turn, until each store instruction is run by a case
+whose digest names its place. A store left out then fails a case too.
+Last, faults are written into the rooms' logic one at a time — a
+comparison turned or its sign changed, a call or a store left out, two
+statements swapped, a constant changed — and each fault no case fails is
+taken up: the original is run on some 1.9 million further one-field
+variations and the ones that fail such a fault are kept, and for what is
+left a case is built from the listing.
+
+Of 3 447 such faults in the rooms the cases fail 3 252. The other 195 were
+each read. 191 of them are no difference a run could show: 141 swap two stores
+to different places that no call comes between and neither of which reads what
+the other writes, 22 turn a comparison at the limit of its type, where both
+forms answer the same for every value, 14 turn a comparison or change a
+constant where every value that can arrive there answers the same, two change
+a store that is made again before the next call, and twelve move a local the
+routine keeps to itself. The last four are differences no case can see, and
+are held by the reading of the listing alone: two leave out the clearing of a
+local, which starts at zero in the stand-in, and two move a buffer within the
+routine's stack frame, whose layout is not modeled.
+
+The routines the rooms share — the 21 of the program's segment `05C7h`
+and the two in room segments that it calls — are held the same way, each
+entered on its own: **3 079 cases over 23 entry points**. One input is
+kept per path, with the variations of it that turn a comparison at its
+boundary or its sign, and each store is run by a case whose digest names
+its place. Of 1 082 faults written into these routines the cases fail
+975. The other 107 were each read, and none is a difference a run could
+show: 90 swap two stores to different places that no call comes between
+and neither of which reads what the other writes, three turn a comparison
+at the limit of its type, three change a store that is made again before
+the next call, and eleven turn a comparison, change a constant or take a
+sign away where every value that can arrive there answers the same.
+
+The program around the rooms is held the same way: the three further
+routines of the room table, among the rooms' cases above, and **1 029
+cases over 7 entry points** for the main routine with its two near
+routines and the four routines of the saved game. Every instruction of
+these ten routines is run by a case. The main routine's cases answer the
+rooms it calls from their heads, so they hold its start, its loop and its
+end and nothing of a room; the cases of the saved game's reader are the
+blocks the original writer leaves when it is run in the sandbox, whole
+and with their first word, sum or exclusive or a step off, and no file a
+played game wrote is among them. Of 500 faults written into these
+routines the cases fail 473. The other 27 were each read, and none is a
+difference a run could show: 23 swap two stores to different places that
+no call comes between and neither of which reads what the other writes,
+and four are about a local the routine keeps to itself — which slot it
+has, a store to it on the other side of a call or of a store, and a value
+that is tested only for not being 0.
+
+Two kinds of input are left out. No case aims a pointer into the stack,
+because of that layout. And none puts a word across the end of a segment:
+an 8086 wraps such an access within the segment, a later processor faults
+on it, and the run the original is traced in does neither, so there is no
+one answer to hold the logic to.
 
 Bi-Fi 2's logic has no such table: it is read off its program's code,
 routine by routine, and held to a run that plays the game from a new
@@ -244,6 +320,48 @@ into the original's heap ([departures](departures.md)). On the original
 running under DOSBox-X the compatibility runs both ways: a save written
 here loads there, and a save the original wrote there loads here.
 
+### Das Telekommando kehrt zurück, running
+
+The game's two programs were run in an 8086 sandbox with a VGA, a timer
+and an input script, and what they draw and write was held against the
+runtime on the same input. The sandbox has no clock of its own: the
+interrupts come where the comparison says, so what is held is what is
+drawn, in which order and after how many interrupts, and not how many
+milliseconds the original took.
+
+- **The start and the first room.** `XP01`'s start, the options it opens
+  and the first room's setup, entry and first three turns: `DGROUP`, the
+  screen and the DAC are the original's, but for heap addresses, the clock
+  and one word of free memory ([departures](departures.md)). The same
+  start with sound on asks the two drivers for the same things in the same
+  order.
+- **The dialogues.** Each of the 66 is begun in room 0 and led through 90
+  turns with the same keys: 5 940 turns, the picture, the palette and
+  twelve words of the state the same after each.
+- **The title program.** The makers' picture, the menu, the makers' names,
+  the story and the choice of the figure and its name, by a script: the
+  same pictures and palettes in the same order, the same requests to the
+  drivers and the same short saved game. Four pictures inside the story,
+  shown for less than a step here, are left out of that.
+- **The saved game.** Saved in room 12 with nine items given and one taken
+  again, at the same clock, the file is the original's byte for byte once
+  three words of addresses are set alike ([departures](departures.md)). The
+  original's file is read, the room entered, and three turns on the picture is
+  the original's; the same goes for a game loaded again while it is played.
+- **The two ends.** The newspaper page and the names over the picture, with
+  either figure: 364 palettes and 251 pictures of the page, 372 palettes
+  and 10 696 passes of the names, to the last line.
+
+The library's routines behind those pictures — the drawing, the pointer
+and its keys, the walkers, the options, the inventory, the songs' and
+samples' side of the program — are held to the original's one by one over
+generated inputs as well.
+
+None of those recordings ships. The suite keeps digests of the runtime's
+own pictures of the title program, of every room as it is entered and of
+both ends (`tests/digests/telekom2-pictures.txt`), which say that nothing
+has moved since.
+
 ### Timing
 
 **The dissolve's length is the original's, measured.** The options'
@@ -296,6 +414,12 @@ data segment is found in each of the three programs. And the readers are
 handed the shipped files damaged — cut short and flipped — with the
 assertion that a reader answers rather than crashes.
 
+**Das Telekommando kehrt zurück's files are read as its program reads
+them.** `telekom2_files.rs` reads its 29 room files and its dialogue file
+through the readers and pins what it counts, and each reading it pins
+follows the 1993 program's own loader and dialogue player
+([the game's page](games/telekom2/README.md)).
+
 ## What has not been compared
 
 Most of the games' rooms have never been held against a recording of the
@@ -306,7 +430,12 @@ scenes of a new game, in those two the way out of `XP01`, and in Bi-Fi 2
 its title program, the options, the Pforte and the corridors are what
 pictures cover. Captain Zins's rooms past those scenes are held to the
 logic traces alone, and Bi-Fi 2's to its program's code and the run
-through the game. Walking, the verb strip,
+through the game. In Das Telekommando kehrt zurück room 0's and room 12's
+pictures are held to the original's; the other rooms are drawn by the same
+routines, are held to the logic traces, and have been looked at, not compared.
+No run of it from its first room to its end has been made, its waiting times
+are read from the program and not measured, and no song or effect of it has
+been held to a recording of the original's sound. Walking, the verb strip,
 the options' pages and the dialogue menus are held to the logic traces and
 to the program's code, not to a capture; so is every song but the title
 program's and, up to its exit fade, the Zimmer's, which only the digests

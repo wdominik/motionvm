@@ -389,6 +389,12 @@ impl Playable for Front {
             * u128::from(TIME_UNITS_PER_SECOND)
             / u128::from(RENDER_RATE);
         self.quantum = u64::try_from(quantum).unwrap_or(u64::MAX).max(1);
+        // A panic elsewhere leaves the mixer's state whole.
+        self.game
+            .mixer()
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .set_heard(config.audible.music, config.audible.effects);
         let nanos = config.local_time.nanos_since_midnight();
         // Each field is below 60, the time being within one day.
         let field = |n: u64| u8::try_from(n).unwrap_or(u8::MAX);
